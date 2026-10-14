@@ -74,7 +74,7 @@ export function Topbar({
                   <strong className="font-normal text-[#eafcff]">{item}</strong>
                 ) : (
                   <Link
-                    href={index === 0 ? '/app' : '/app'}
+                    href={item.toLowerCase() === 'pasar' ? '/market' : item.toLowerCase() === 'watchlist' ? '/watchlist' : '/app'}
                     className="hover:text-[var(--cyan)] transition-colors"
                   >
                     {item}

@@ -40,6 +40,8 @@ export function Sidebar({
   const { user, loading: authLoading, login, logout } = useAuth()
 
   const isOverview = pathname === '/app'
+  const isMarket = pathname === '/market'
+  const isWatchlist = pathname === '/watchlist'
   const isAnalyze = pathname.startsWith('/analyze')
 
   const handleSettingsClick = () => {
@@ -90,6 +92,7 @@ export function Sidebar({
             RUANG KERJA
           </div>
           <nav className="space-y-1">
+            {/* 1. Ringkasan */}
             <Link
               href="/app"
               onClick={onCloseMobile}
@@ -111,6 +114,53 @@ export function Sidebar({
               )}
             </Link>
 
+            {/* 2. Pasar */}
+            <Link
+              href="/market"
+              onClick={onCloseMobile}
+              className={`flex items-center justify-between px-2.5 py-2 font-mono text-xs transition-colors ${
+                isMarket
+                  ? 'border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 text-white font-medium'
+                  : 'text-[#85939f] hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <ChartNoAxesCombined
+                  size={14}
+                  className={isMarket ? 'text-[var(--cyan)]' : 'text-[#647482]'}
+                />
+                <span>Pasar</span>
+              </div>
+              {isMarket ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--cyan)]" />
+              ) : (
+                <span className="font-mono text-[9px] text-[#5d6c78]">IDX</span>
+              )}
+            </Link>
+
+            {/* 3. Watchlist */}
+            <Link
+              href="/watchlist"
+              onClick={onCloseMobile}
+              className={`flex items-center justify-between px-2.5 py-2 font-mono text-xs transition-colors ${
+                isWatchlist
+                  ? 'border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 text-white font-medium'
+                  : 'text-[#85939f] hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Star
+                  size={14}
+                  className={isWatchlist ? 'text-[var(--cyan)]' : 'text-[#647482]'}
+                />
+                <span>Watchlist</span>
+              </div>
+              {isWatchlist && (
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--cyan)]" />
+              )}
+            </Link>
+
+            {/* 4. Cari */}
             <button
               onClick={() => {
                 onCloseMobile?.()
@@ -127,46 +177,7 @@ export function Sidebar({
               </span>
             </button>
 
-            <Link
-              href="/watchlist"
-              onClick={onCloseMobile}
-              className={`flex items-center justify-between px-2.5 py-2 font-mono text-xs transition-colors ${
-                pathname === '/watchlist'
-                  ? 'border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 text-white font-medium'
-                  : 'text-[#85939f] hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Star
-                  size={14}
-                  className={pathname === '/watchlist' ? 'text-[var(--cyan)]' : 'text-[#647482]'}
-                />
-                <span>Watchlist</span>
-              </div>
-              {pathname === '/watchlist' && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--cyan)]" />
-              )}
-            </Link>
-
-            <Link
-              href="/analyze/BBCA"
-              onClick={onCloseMobile}
-              className={`flex items-center justify-between px-2.5 py-2 font-mono text-xs transition-colors ${
-                isAnalyze
-                  ? 'border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 text-white font-medium'
-                  : 'text-[#85939f] hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <ChartNoAxesCombined
-                  size={14}
-                  className={isAnalyze ? 'text-[var(--cyan)]' : 'text-[#647482]'}
-                />
-                <span>Pasar</span>
-              </div>
-              <span className="font-mono text-[9px] text-[#5d6c78]">IDX</span>
-            </Link>
-
+            {/* 5. Analisis AI */}
             <div className="flex items-center justify-between px-2.5 py-2 font-mono text-xs text-[#9aa7b2]">
               <div className="flex items-center gap-2.5">
                 <Sparkles size={14} className="text-[var(--cyan)]" />

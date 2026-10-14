@@ -180,6 +180,45 @@ export type WatchlistResponse = {
   items: WatchlistItem[]
 }
 
+export interface MarketMoverItem {
+  code: string
+  last_price: number
+  change: number
+  change_pct: number
+  freq: number
+  lot: number
+  value: number
+}
+
+export interface MarketMoversResponse {
+  by: string
+  gainers: MarketMoverItem[]
+  losers: MarketMoverItem[]
+}
+
+export interface MarketQuoteItem {
+  code: string
+  last_price: number
+  freq: number
+  lot: number
+  value: number
+  change: number
+  change_pct: number
+  data_ts: string
+  quote_age_ms: number
+}
+
+export interface MarketQuotesResponse {
+  count: number
+  stocks: Record<string, MarketQuoteItem>
+  market: {
+    status: string
+    label: string
+    session: number
+    session_end: string
+  }
+}
+
 // Custom API Error
 export class SignalApiError extends Error {
   status: number
@@ -578,6 +617,62 @@ export async function removeFromWatchlist(symbol: string): Promise<void> {
       // ignore
     }
     throw new SignalApiError(detail || 'Gagal menghapus dari watchlist', res.status, detail)
+  }
+}
+
+// 10. Market Movers API
+export async function getMarketMoversApi(): Promise<MarketMoversResponse> {
+  const cacheKey = 'market:movers'
+  const cached = getCached<MarketMoversResponse>(cacheKey)
+  if (cached) return cached
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/market/movers`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+
+    if (!res.ok) {
+      throw new SignalApiError('Data penggerak pasar sedang tidak tersedia.', res.status)
+    }
+
+    const data: MarketMoversResponse = await res.json()
+    setCached(cacheKey, data)
+    return data
+  } catch (error) {
+    if (error instanceof SignalApiError) throw error
+    throw new SignalApiError('Data penggerak pasar sedang tidak tersedia.', 0)
+  }
+}
+
+// 11. Market Quotes API (Batch quotes)
+export async function getMarketQuotesApi(
+  codes: string[] = ['BBCA', 'BBRI', 'BMRI', 'BBNI', 'TLKM', 'ASII', 'ICBP', 'UNVR']
+): Promise<MarketQuotesResponse> {
+  const codesParam = codes.map((c) => c.trim().toUpperCase()).join(',')
+  const cacheKey = `market:quotes:${codesParam}`
+  const cached = getCached<MarketQuotesResponse>(cacheKey)
+  if (cached) return cached
+
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/market/quotes?codes=${encodeURIComponent(codesParam)}`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      }
+    )
+
+    if (!res.ok) {
+      throw new SignalApiError('Market Watch sedang tidak dapat dimuat.', res.status)
+    }
+
+    const data: MarketQuotesResponse = await res.json()
+    setCached(cacheKey, data)
+    return data
+  } catch (error) {
+    if (error instanceof SignalApiError) throw error
+    throw new SignalApiError('Market Watch sedang tidak dapat dimuat.', 0)
   }
 }
 
