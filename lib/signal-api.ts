@@ -162,6 +162,24 @@ function setCached<T>(key: string, data: T) {
   memoryCache.set(key, { data, timestamp: Date.now() })
 }
 
+export type CurrentUser = {
+  id: number
+  email: string
+  name: string | null
+  avatar_url: string | null
+}
+
+export type WatchlistItem = {
+  id: number
+  symbol: string
+  created_at: string
+}
+
+export type WatchlistResponse = {
+  count: number
+  items: WatchlistItem[]
+}
+
 // Custom API Error
 export class SignalApiError extends Error {
   status: number
@@ -454,6 +472,112 @@ export async function getMarketStatus(): Promise<MarketStatusInfo> {
       isOpen,
     }
     return fallbackStatus
+  }
+}
+
+// 8. Auth API Functions
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/me`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+    })
+
+    if (res.status === 401) {
+      return null
+    }
+
+    if (!res.ok) {
+      return null
+    }
+
+    const data: CurrentUser = await res.json()
+    return data
+  } catch {
+    return null
+  }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    })
+  } catch (err) {
+    console.warn('Gagal memanggil endpoint logout:', err)
+  }
+}
+
+// 9. Watchlist API Functions
+export async function getWatchlist(): Promise<WatchlistResponse> {
+  const res = await fetch(`${API_BASE_URL}/watchlist`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    throw new SignalApiError('Gagal memuat watchlist', res.status)
+  }
+
+  const data: WatchlistResponse = await res.json()
+  return data
+}
+
+export async function addToWatchlist(symbol: string): Promise<void> {
+  const normalized = symbol.trim().toUpperCase()
+  const res = await fetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(normalized)}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal menambahkan ke watchlist', res.status, detail)
+  }
+}
+
+export async function removeFromWatchlist(symbol: string): Promise<void> {
+  const normalized = symbol.trim().toUpperCase()
+  const res = await fetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(normalized)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal menghapus dari watchlist', res.status, detail)
   }
 }
 

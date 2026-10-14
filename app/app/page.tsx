@@ -4,6 +4,7 @@ import { ArrowRight, Sparkles, Activity, ShieldCheck, Database } from 'lucide-re
 import { AppShell } from '@/components/app/app-shell'
 import { QuickStockSearch } from '@/components/app/quick-stock-search'
 import { RecentlyViewed } from '@/components/app/recently-viewed'
+import { WorkspaceHeader } from '@/components/app/workspace-header'
 
 export const metadata: Metadata = {
   title: 'Raytech Signal — Ringkasan Pasar',
@@ -48,28 +49,7 @@ export default function AppPage() {
     <AppShell breadcrumb={['Signal', 'Ringkasan']}>
       <div className="space-y-6">
         {/* Workspace Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 border-b border-[var(--line)] pb-4">
-          <div>
-            <div className="font-mono text-[10px] tracking-wider text-[#637381]">
-              SESI // AD-491-ID
-            </div>
-            <h1 className="mt-1 font-mono text-xl sm:text-2xl font-light tracking-tight text-[#f0f6fc]">
-              Selamat sore, Adam.
-            </h1>
-            <p className="mt-1 font-mono text-xs text-[#71808e]">
-              Ringkasan pasar · IDX · Raytech Signal API Production
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 font-mono text-xs">
-            <span className="border border-white/10 bg-[#0d1117] px-2.5 py-1 text-[11px] text-[#8696a4]">
-              Feed: IDX Edge via Raytech
-            </span>
-            <span className="border border-[var(--cyan)]/25 bg-[var(--cyan)]/5 px-2.5 py-1 text-[11px] text-[var(--cyan)]">
-              API Online
-            </span>
-          </div>
-        </div>
+        <WorkspaceHeader />
 
         {/* 1. Main Search Section (Real API backed) */}
         <section aria-label="Pencarian saham">

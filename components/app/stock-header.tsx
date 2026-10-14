@@ -1,14 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   StockDetail,
   formatStockPrice,
   formatStockPercent,
   formatLargeVolume,
   formatIndonesianDate,
+  getWatchlist,
+  addToWatchlist,
+  removeFromWatchlist,
 } from '@/lib/signal-api'
-import { Star, Share2, RefreshCw, Check } from 'lucide-react'
+import { Star, Share2, RefreshCw, Check, X } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 interface StockHeaderProps {
   detail: StockDetail
@@ -21,12 +25,71 @@ export function StockHeader({
   onRefresh,
   isRefreshing = false,
 }: StockHeaderProps) {
-  const [watchlistToast, setWatchlistToast] = useState(false)
-  const [copiedToast, setCopiedToast] = useState(false)
+  const { user, login } = useAuth()
+  const [isInWatchlist, setIsInWatchlist] = useState<boolean>(false)
+  const [isTogglingWatchlist, setIsTogglingWatchlist] = useState<boolean>(false)
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false)
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null)
+  const [copiedToast, setCopiedToast] = useState<boolean>(false)
 
-  const handleWatchlist = () => {
-    setWatchlistToast(true)
-    setTimeout(() => setWatchlistToast(false), 2200)
+  // Check if current stock is in user's watchlist
+  useEffect(() => {
+    if (!user) {
+      setIsInWatchlist(false)
+      return
+    }
+
+    let isMounted = true
+    getWatchlist()
+      .then((res) => {
+        if (!isMounted) return
+        const found = res.items.some(
+          (item) => item.symbol.toUpperCase() === detail.symbol.toUpperCase()
+        )
+        setIsInWatchlist(found)
+      })
+      .catch(() => {
+        // Unauthenticated or network error - ignore silently
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [user, detail.symbol])
+
+  const showToast = (msg: string) => {
+    setFeedbackToast(msg)
+    setTimeout(() => setFeedbackToast(null), 2500)
+  }
+
+  const handleWatchlistClick = async () => {
+    if (!user) {
+      setAuthModalOpen(true)
+      return
+    }
+
+    if (isTogglingWatchlist) return
+    setIsTogglingWatchlist(true)
+
+    const prevStatus = isInWatchlist
+    // Optimistic update
+    setIsInWatchlist(!prevStatus)
+
+    try {
+      if (prevStatus) {
+        await removeFromWatchlist(detail.symbol)
+        showToast('Dihapus dari watchlist')
+      } else {
+        await addToWatchlist(detail.symbol)
+        showToast('Ditambahkan ke watchlist')
+      }
+    } catch (err: unknown) {
+      // Rollback
+      setIsInWatchlist(prevStatus)
+      showToast('Gagal memperbarui watchlist. Coba lagi.')
+    } finally {
+      setIsTogglingWatchlist(false)
+    }
   }
 
   const handleShare = () => {
@@ -118,15 +181,23 @@ export function StockHeader({
           {/* Watchlist */}
           <div className="relative">
             <button
-              onClick={handleWatchlist}
-              className="flex items-center gap-1.5 border border-white/10 bg-[#10151b] px-3 py-1.5 text-[#8898a6] hover:border-[var(--line)] hover:text-white transition-colors"
+              onClick={handleWatchlistClick}
+              disabled={isTogglingWatchlist}
+              className={`flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs transition-colors border ${
+                isInWatchlist
+                  ? 'border-[var(--cyan)]/40 bg-[var(--cyan)]/10 text-[var(--cyan)]'
+                  : 'border-white/10 bg-[#10151b] text-[#8898a6] hover:border-[var(--line)] hover:text-white'
+              }`}
             >
-              <Star size={13} className="text-[#647482]" />
-              <span>Tambah ke watchlist</span>
+              <Star
+                size={13}
+                className={isInWatchlist ? 'fill-[var(--cyan)] text-[var(--cyan)]' : 'text-[#647482]'}
+              />
+              <span>{isInWatchlist ? '★ Di Watchlist' : '☆ Tambah ke Watchlist'}</span>
             </button>
-            {watchlistToast && (
+            {feedbackToast && (
               <div className="absolute right-0 top-full mt-1.5 z-40 whitespace-nowrap border border-[var(--cyan)]/40 bg-[#0c1219] px-2.5 py-1 text-[10px] text-[var(--cyan)] shadow-lg">
-                Fitur watchlist segera hadir
+                {feedbackToast}
               </div>
             )}
           </div>
@@ -205,6 +276,77 @@ export function StockHeader({
           </span>
         </div>
       </div>
+
+      {/* Compact Auth Prompt Modal */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+          <div
+            className="fixed inset-0"
+            onClick={() => setAuthModalOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-sm border border-[var(--line)] bg-[#0d1117] p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+              <div className="flex items-center gap-2 font-mono text-[10px] tracking-widest text-[#69737c]">
+                <span>RAYTECH</span>
+                <span className="text-[#3f4a52]">/</span>
+                <strong className="font-semibold text-[#eafcff]">SIGNAL</strong>
+              </div>
+              <button
+                onClick={() => setAuthModalOpen(false)}
+                className="text-[#647482] hover:text-white transition-colors"
+                aria-label="Tutup dialog"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="py-4">
+              <p className="font-mono text-xs text-[#d1dce5] leading-relaxed">
+                Simpan saham ke watchlist dengan masuk ke Raytech Signal.
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-[#6b7b89]">
+                Pantau level teknikal dan kondisi pasar saham pilihan Anda secara konsisten.
+              </p>
+            </div>
+
+            <div className="mt-2 space-y-2">
+              <button
+                type="button"
+                onClick={login}
+                className="flex w-full items-center justify-center gap-2 border border-[var(--cyan)]/40 bg-[var(--cyan)]/15 px-3 py-2 font-mono text-xs font-medium text-[var(--cyan)] hover:bg-[var(--cyan)]/25 transition-colors"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+                  <path
+                    fill="currentColor"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                  />
+                </svg>
+                <span>Masuk dengan Google</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(false)}
+                className="w-full text-center font-mono text-[11px] text-[#6b7b89] hover:text-white transition-colors py-1"
+              >
+                Nanti saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
