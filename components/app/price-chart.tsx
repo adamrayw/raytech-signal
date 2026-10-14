@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   StockHistoryPoint,
   SupportedPeriod,
@@ -28,15 +28,40 @@ export function PriceChart({
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const [showOverlays, setShowOverlays] = useState(true)
   const containerRef = useRef<HTMLDivElement>(null)
+  const chartViewportRef = useRef<HTMLDivElement>(null)
+  const [viewportWidth, setViewportWidth] = useState<number>(1000)
 
   const uiPeriods = ['1B', '3B', '6B', '1T'] as const
 
+  // Dynamically update width on mount and window resize
+  useEffect(() => {
+    if (!chartViewportRef.current) return
+    const updateWidth = () => {
+      if (chartViewportRef.current) {
+        const w = chartViewportRef.current.clientWidth
+        if (w > 0) setViewportWidth(w)
+      }
+    }
+    updateWidth()
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setViewportWidth(entry.contentRect.width)
+        }
+      }
+    })
+    ro.observe(chartViewportRef.current)
+    return () => ro.disconnect()
+  }, [])
+
+  const svgHeight = 280
+  const svgWidth = Math.max(300, viewportWidth)
+
   // Calculate scales and boundaries
-  const { minPrice, maxPrice, priceRange, svgWidth, svgHeight } = useMemo(() => {
-    const width = 800
-    const height = 260
+  const { minPrice, maxPrice, priceRange } = useMemo(() => {
     if (points.length === 0) {
-      return { minPrice: 0, maxPrice: 100, priceRange: 100, svgWidth: width, svgHeight: height }
+      return { minPrice: 0, maxPrice: 100, priceRange: 100 }
     }
     const prices = points.map((p) => p.close)
     const min = Math.min(...prices)
@@ -48,8 +73,6 @@ export function PriceChart({
       minPrice: minP,
       maxPrice: maxP,
       priceRange: maxP - minP || 1,
-      svgWidth: width,
-      svgHeight: height,
     }
   }, [points])
 
@@ -205,7 +228,7 @@ export function PriceChart({
       </div>
 
       {/* Main Technical Chart Viewport */}
-      <div className="relative mt-4 select-none">
+      <div className="relative mt-4 select-none w-full" ref={chartViewportRef}>
         {isLoading && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0d1117]/60 backdrop-blur-2xs">
             <span className="font-mono text-xs text-[var(--cyan)]">Memuat data histori...</span>
@@ -214,7 +237,8 @@ export function PriceChart({
 
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full h-[260px] sm:h-[300px] overflow-visible cursor-crosshair"
+          preserveAspectRatio="none"
+          className="w-full h-[280px] sm:h-[320px] overflow-visible cursor-crosshair block"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
         >
