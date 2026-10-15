@@ -5,6 +5,7 @@ import { AppShell } from '@/components/app/app-shell'
 import { QuickStockSearch } from '@/components/app/quick-stock-search'
 import { RecentlyViewed } from '@/components/app/recently-viewed'
 import { WorkspaceHeader } from '@/components/app/workspace-header'
+import { RecentScreener } from '@/components/app/recent-screener'
 
 export const metadata: Metadata = {
   title: 'Raytech Signal — Ringkasan Pasar',
@@ -56,7 +57,10 @@ export default function AppPage() {
           <QuickStockSearch />
         </section>
 
-        {/* 2. Benchmark Securities Queue */}
+        {/* 2. Sinyal Screener Terbaru */}
+        <RecentScreener />
+
+        {/* 3. Benchmark Securities Queue */}
         <section aria-label="Saham acuan utama">
           <div className="border border-[var(--line)] bg-[#0d1117] p-4 sm:p-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b border-[var(--line)] pb-3">

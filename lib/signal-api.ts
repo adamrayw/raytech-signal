@@ -219,6 +219,23 @@ export interface MarketQuotesResponse {
   }
 }
 
+export interface MarketScreenerItem {
+  symbol: string
+  name: string
+  category: string
+  wr_event: number | null
+  potential: number | null
+  drawdown: number | null
+  note: string | null
+}
+
+export interface MarketScreenerResponse {
+  date: string
+  source?: string
+  signals: MarketScreenerItem[]
+  cached_for_seconds?: number
+}
+
 // Custom API Error
 export class SignalApiError extends Error {
   status: number
@@ -674,6 +691,47 @@ export async function getMarketQuotesApi(
     if (error instanceof SignalApiError) throw error
     throw new SignalApiError('Market Watch sedang tidak dapat dimuat.', 0)
   }
+}
+
+// 12. Market Screener API
+export async function getMarketScreenerApi(): Promise<MarketScreenerResponse> {
+  const cacheKey = 'market:screener'
+  const cached = getCached<MarketScreenerResponse>(cacheKey)
+  if (cached) return cached
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/market/screener`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+
+    if (!res.ok) {
+      throw new SignalApiError('Sinyal screener sedang tidak tersedia.', res.status)
+    }
+
+    const data: MarketScreenerResponse = await res.json()
+    setCached(cacheKey, data)
+    return data
+  } catch (error) {
+    if (error instanceof SignalApiError) throw error
+    throw new SignalApiError('Sinyal screener sedang tidak tersedia.', 0)
+  }
+}
+
+// Screener Helpers
+export function cleanScreenerCategory(category: string): string {
+  if (!category) return ''
+  // Strip emojis, symbols, and leading/trailing spaces
+  return category.replace(/[^\p{L}\p{N}\s-]/gu, '').trim()
+}
+
+export function formatScreenerPercent(val: number | null | undefined, forceSign = false): string {
+  if (val === null || val === undefined || isNaN(val)) return '—'
+  const isInt = val % 1 === 0
+  const formatted = formatStockDecimal(Math.abs(val), isInt ? 0 : 1)
+  if (val > 0) return forceSign ? `+${formatted}%` : `${formatted}%`
+  if (val < 0) return `-${formatted}%`
+  return `${formatted}%`
 }
 
 // Formatting utilities (Indonesian formatting)

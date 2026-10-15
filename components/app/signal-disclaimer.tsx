@@ -14,9 +14,6 @@ export function SignalDisclaimer() {
           <p>
             Raytech Signal menyediakan analisis dan informasi pasar, bukan saran investasi. Selalu lakukan riset sendiri sebelum mengambil keputusan investasi.
           </p>
-          <p className="text-[#596875]">
-            Data yang ditampilkan saat ini masih berupa data demo.
-          </p>
         </div>
       </div>
     </div>

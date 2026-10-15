@@ -24,7 +24,6 @@ import { AIAnalysis } from './ai-analysis'
 import { ScenarioAnalysis } from './scenario-analysis'
 import { RiskPanel } from './risk-panel'
 import { ConfidenceMatrix } from './confidence-matrix'
-import { StructuredData } from './structured-data'
 import { SignalDisclaimer } from './signal-disclaimer'
 import { StockNotFound, StockErrorState } from './empty-states'
 import { StockDetailSkeleton } from './loading-skeleton'
@@ -261,40 +260,7 @@ export function StockDetailView({
             <ConfidenceMatrix />
           </section>
 
-          {/* 8. Raw Structured Data (JSON Payload) */}
-          <section aria-label="Data terstruktur">
-            <StructuredData
-              payload={{
-                symbol: detail.symbol,
-                name: detail.name,
-                market: detail.market,
-                currency: detail.currency,
-                price: detail.price,
-                change: detail.change,
-                change_percent: detail.change_percent,
-                open: detail.open,
-                high: detail.high,
-                low: detail.low,
-                previous_close: detail.previous_close,
-                volume: detail.volume,
-                frequency: detail.frequency,
-                value: detail.value,
-                foreign_buy: detail.foreign_buy,
-                foreign_sell: detail.foreign_sell,
-                net_foreign: detail.net_foreign,
-                average_price: detail.average_price,
-                market_state: detail.market_state,
-                market_label: detail.market_label,
-                source_date: detail.source_date,
-                served_ts: detail.served_ts,
-                analysis: analysis || null,
-                ai: aiData || null,
-              }}
-              symbol={detail.symbol}
-            />
-          </section>
-
-          {/* 9. Regulatory & Analytical Disclaimer */}
+          {/* 8. Regulatory & Analytical Disclaimer */}
           <section aria-label="Informasi penting">
             <SignalDisclaimer />
           </section>
