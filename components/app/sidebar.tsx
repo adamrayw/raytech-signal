@@ -376,7 +376,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden md:block w-[235px] shrink-0 h-screen sticky top-0 z-30">
+      <aside className="hidden md:block w-[235px] shrink-0 h-screen fixed left-0 top-0 z-30">
         {content}
       </aside>
 
