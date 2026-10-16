@@ -53,29 +53,43 @@ export function Topbar({
   }, [marketStatus])
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between border-b border-[var(--line)] bg-[#080a0d]/90 px-4 md:px-6 backdrop-blur-md">
+    <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between border-b border-[var(--line)] bg-[#080a0d]/90 px-3 sm:px-4 md:px-6 backdrop-blur-md">
       {/* Left: Mobile hamburger & Breadcrumb */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
         <button
           onClick={onToggleMobileMenu}
-          className="text-[#73828d] hover:text-white md:hidden"
+          className="text-[#73828d] hover:text-white md:hidden shrink-0 p-1 -ml-1"
           aria-label="Buka menu navigasi"
         >
           <Menu size={18} />
         </button>
 
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-xs text-[#6e7e8c]">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1 sm:gap-1.5 font-mono text-xs text-[#6e7e8c] min-w-0 overflow-hidden">
           {breadcrumb.map((item, index) => {
             const isLast = index === breadcrumb.length - 1
+            // Hide earlier ancestor items on very small mobile screens if breadcrumb has > 2 items
+            const hideOnMobile = breadcrumb.length > 2 && index < breadcrumb.length - 2
+
             return (
-              <span key={item} className="flex items-center gap-1.5">
-                {index > 0 && <span className="text-[#3c4750]">/</span>}
+              <span
+                key={item}
+                className={`items-center gap-1 sm:gap-1.5 min-w-0 ${
+                  hideOnMobile ? 'hidden sm:flex' : 'flex'
+                }`}
+              >
+                {index > 0 && (
+                  <span className={`text-[#3c4750] ${hideOnMobile ? 'hidden sm:inline' : 'inline'}`}>
+                    /
+                  </span>
+                )}
                 {isLast ? (
-                  <strong className="font-normal text-[#eafcff]">{item}</strong>
+                  <strong className="font-normal text-[#eafcff] truncate max-w-[120px] sm:max-w-none">
+                    {item}
+                  </strong>
                 ) : (
                   <Link 
                     href={item.toLowerCase() === 'pasar' ? '/market' : item.toLowerCase() === 'watchlist' ? '/watchlist' : '/app'}
-                    className="hover:text-[var(--cyan)] transition-colors"
+                    className="hover:text-[var(--cyan)] transition-colors whitespace-nowrap"
                   >
                     {item}
                   </Link>
@@ -105,37 +119,39 @@ export function Topbar({
       </div>
 
       {/* Right: Market status, IDX badge, Notification */}
-      <div className="flex items-center gap-2.5 sm:gap-4 font-mono text-xs">
+      <div className="flex items-center gap-2 sm:gap-3 md:gap-4 font-mono text-xs shrink-0">
         {/* Mobile search trigger */}
         <button
           onClick={onOpenCommandPalette}
-          className="flex h-8 w-8 items-center justify-center text-[#73828d] hover:text-white sm:hidden"
+          className="flex h-8 w-8 items-center justify-center text-[#73828d] hover:text-white sm:hidden shrink-0"
           aria-label="Buka pencarian"
         >
           <Search size={16} />
         </button>
 
         {/* Market Badge */}
-        <div className="hidden items-center gap-1.5 border border-white/5 bg-[#0d1117] px-2 py-1 text-[11px] sm:flex">
+        <div className="hidden items-center gap-1.5 border border-white/5 bg-[#0d1117] px-2 py-1 text-[11px] sm:flex shrink-0">
           <span className="text-[#5b6873]">Pasar:</span>
           <span className="font-semibold text-[#d4dde5]">IDX</span>
         </div>
 
-        {/* Market Status */}
-        {marketInfo.isOpen ? (
-          <div className="flex items-center gap-1.5 border border-emerald-950/40 bg-emerald-950/20 px-2 py-1 text-[11px] text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="tracking-wide">{marketInfo.label || 'Pasar buka'}</span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 border border-white/5 bg-[#0d1117] px-2 py-1 text-[11px] text-[#788896]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#526371]" />
-            <span className="tracking-wide">{marketInfo.label || 'Market tutup'}</span>
-          </div>
-        )}
+        {/* Market Status (Hidden on mobile to prevent overflow, shown on sm+) */}
+        <div className="hidden sm:flex shrink-0">
+          {marketInfo.isOpen ? (
+            <div className="flex items-center gap-1.5 border border-emerald-950/40 bg-emerald-950/20 px-2 py-1 text-[11px] text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="tracking-wide">{marketInfo.label || 'Pasar buka'}</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 border border-white/5 bg-[#0d1117] px-2 py-1 text-[11px] text-[#788896]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#526371]" />
+              <span className="tracking-wide">{marketInfo.label || 'Market tutup'}</span>
+            </div>
+          )}
+        </div>
 
         {/* Notification Bell */}
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             onClick={() => setBellOpen(!bellOpen)}
             className="relative flex h-8 w-8 items-center justify-center border border-transparent text-[#73828d] transition-colors hover:border-[var(--line)] hover:bg-[#0d1117] hover:text-white"
@@ -161,7 +177,7 @@ export function Topbar({
               </div>
               <button
                 onClick={() => setBellOpen(false)}
-                className="w-full border-t border-[var(--line)] pt-2 font-mono text-[10px] text-[#6b7a87] hover:text-[var(--cyan)]"
+                className="w-full border-t border-[var(--line)] pt-2 font-mono text-[10px] text-[#6b7a87] hover:text-[var(--cyan)] cursor-pointer"
               >
                 Tutup
               </button>
@@ -171,21 +187,21 @@ export function Topbar({
 
         {/* User Identity or Login CTA */}
         {authLoading ? (
-          <div className="h-8 w-20 animate-pulse bg-white/5 border border-white/5" />
+          <div className="h-8 w-16 sm:w-20 animate-pulse bg-white/5 border border-white/5 shrink-0" />
         ) : user ? (
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               onClick={() => setUserMenuOpen(!userMenuOpen)}
-              className="flex items-center gap-2 border border-white/10 bg-[#0d1117] px-2 py-1 transition-colors hover:border-[var(--line)] hover:bg-[#131920]"
+              className="flex items-center gap-1.5 sm:gap-2 border border-white/10 bg-[#0d1117] px-2 py-1 transition-colors hover:border-[var(--line)] hover:bg-[#131920]"
             >
               {user.avatar_url ? (
                 <img
                   src={user.avatar_url}
                   alt={user.name || 'User'}
-                  className="h-5 w-5 rounded-full border border-white/10 object-cover"
+                  className="h-5 w-5 rounded-full border border-white/10 object-cover shrink-0"
                 />
               ) : (
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--cyan)]/20 text-[var(--cyan)] font-mono text-[10px] font-semibold">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--cyan)]/20 text-[var(--cyan)] font-mono text-[10px] font-semibold shrink-0">
                   {user.name ? user.name.charAt(0).toUpperCase() : user.email.charAt(0).toUpperCase()}
                 </div>
               )}
@@ -222,7 +238,7 @@ export function Topbar({
                     onClick={() => {
                       setUserMenuOpen(false)
                     }}
-                    className="flex w-full items-center gap-2 px-2 py-1.5 text-left font-mono text-xs text-[#85939f] hover:bg-white/5 hover:text-white transition-colors"
+                    className="flex w-full items-center gap-2 px-2 py-1.5 text-left font-mono text-xs text-[#85939f] hover:bg-white/5 hover:text-white transition-colors cursor-pointer"
                   >
                     <Settings size={13} className="text-[#647482]" />
                     <span>Pengaturan</span>
@@ -232,7 +248,7 @@ export function Topbar({
                       setUserMenuOpen(false)
                       logout()
                     }}
-                    className="flex w-full items-center gap-2 border-t border-[var(--line)] mt-1 pt-1.5 px-2 py-1 text-left font-mono text-xs text-[#ef7979] hover:bg-[#ef7979]/10 transition-colors"
+                    className="flex w-full items-center gap-2 border-t border-[var(--line)] mt-1 pt-1.5 px-2 py-1 text-left font-mono text-xs text-[#ef7979] hover:bg-[#ef7979]/10 transition-colors cursor-pointer"
                   >
                     <LogOut size={13} />
                     <span>Keluar</span>
@@ -244,7 +260,7 @@ export function Topbar({
         ) : (
           <button
             onClick={login}
-            className="flex items-center gap-1.5 border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-2.5 py-1 font-mono text-xs text-[var(--cyan)] hover:bg-[var(--cyan)]/20 transition-colors"
+            className="flex items-center gap-1.5 border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-2 sm:px-2.5 py-1 font-mono text-xs text-[var(--cyan)] hover:bg-[var(--cyan)]/20 transition-colors shrink-0"
           >
             <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
               <path

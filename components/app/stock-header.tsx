@@ -183,7 +183,7 @@ export function StockHeader({
             <button
               onClick={handleWatchlistClick}
               disabled={isTogglingWatchlist}
-              className={`flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs transition-colors border ${
+              className={`flex h-8 items-center gap-1.5 px-3 py-1.5 font-mono text-xs transition-colors border ${
                 isInWatchlist
                   ? 'border-[var(--cyan)]/40 bg-[var(--cyan)]/10 text-[var(--cyan)]'
                   : 'border-white/10 bg-[#10151b] text-[#8898a6] hover:border-[var(--line)] hover:text-white'
@@ -193,7 +193,15 @@ export function StockHeader({
                 size={13}
                 className={isInWatchlist ? 'fill-[var(--cyan)] text-[var(--cyan)]' : 'text-[#647482]'}
               />
-              <span>{isInWatchlist ? '★ Di Watchlist' : '☆ Tambah ke Watchlist'}</span>
+              <span className="whitespace-nowrap">
+                {isInWatchlist ? (
+                  'Di Watchlist'
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">Tambah ke </span>Watchlist
+                  </>
+                )}
+              </span>
             </button>
             {feedbackToast && (
               <div className="absolute right-0 top-full mt-1.5 z-40 whitespace-nowrap border border-[var(--cyan)]/40 bg-[#0c1219] px-2.5 py-1 text-[10px] text-[var(--cyan)] shadow-lg">
@@ -206,10 +214,10 @@ export function StockHeader({
           <div className="relative">
             <button
               onClick={handleShare}
-              className="flex items-center gap-1.5 border border-white/10 bg-[#10151b] px-3 py-1.5 text-[#8898a6] hover:border-[var(--line)] hover:text-white transition-colors"
+              className="flex h-8 items-center gap-1.5 border border-white/10 bg-[#10151b] px-3 py-1.5 text-[#8898a6] hover:border-[var(--line)] hover:text-white transition-colors"
             >
               {copiedToast ? <Check size={13} className="text-emerald-400" /> : <Share2 size={13} className="text-[#647482]" />}
-              <span>{copiedToast ? 'Tersalin' : 'Bagikan'}</span>
+              <span className="whitespace-nowrap">{copiedToast ? 'Tersalin' : 'Bagikan'}</span>
             </button>
           </div>
 
@@ -217,14 +225,14 @@ export function StockHeader({
           <button
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 border border-white/10 bg-[#10151b] px-3 py-1.5 text-[#8898a6] hover:border-[var(--line)] hover:text-white transition-colors disabled:opacity-50"
+            className="flex h-8 items-center justify-center gap-1.5 border border-white/10 bg-[#10151b] px-2.5 sm:px-3 py-1.5 text-[#8898a6] hover:border-[var(--line)] hover:text-white transition-colors disabled:opacity-50"
             title="Perbarui data pasar"
           >
             <RefreshCw
               size={13}
               className={`text-[#647482] ${isRefreshing ? 'animate-spin text-[var(--cyan)]' : ''}`}
             />
-            <span className="hidden sm:inline">Perbarui</span>
+            <span className="hidden sm:inline whitespace-nowrap">Perbarui</span>
           </button>
         </div>
       </div>

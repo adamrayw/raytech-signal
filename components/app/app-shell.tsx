@@ -35,7 +35,7 @@ export function AppShell({ children, breadcrumb, marketStatus }: AppShellProps) 
   }, [])
 
   return (
-    <div className="flex min-h-screen bg-[#080a0d] text-[#e7edf2]">
+    <div className="flex min-h-screen bg-[#080a0d] text-[#e7edf2] overflow-x-hidden">
       {/* Sidebar */}
       <Sidebar
         onOpenSearch={() => setCommandPaletteOpen(true)}
@@ -46,7 +46,7 @@ export function AppShell({ children, breadcrumb, marketStatus }: AppShellProps) 
       />
 
       {/* Main Column */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
         <Topbar
           breadcrumb={breadcrumb}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}

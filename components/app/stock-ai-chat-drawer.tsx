@@ -44,7 +44,7 @@ export function StockAIChatDrawer({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
 
-  const symbol = (detail?.symbol || '').trim().toUpperCase()
+  const symbol = (detail?.symbol || '').trim().toUpperCase() || 'SAHAM'
   const price = detail?.price || 0
 
   // Reset conversation, error, and input when ticker changes
@@ -164,7 +164,7 @@ export function StockAIChatDrawer({
         return
       }
       console.error('Signal AI Chat request error:', err)
-      setChatError('Gagal mendapatkan respons Signal AI. Silakan coba lagi.')
+      setChatError('Gagal mendapatkan respons Raytech Signal AI. Silakan coba lagi.')
     } finally {
       setIsSending(false)
     }
@@ -276,7 +276,7 @@ export function StockAIChatDrawer({
           </div>
           <span className="font-mono text-xs font-semibold tracking-wide">
             Tanya AI tentang{' '}
-            <span className="text-[var(--cyan)]">{symbol || 'Saham'}</span>
+            <span className="text-[var(--cyan)]">{symbol}</span>
           </span>
           <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 bg-[#1b2533] text-[#8fa2b5] border border-[var(--line)] rounded">
             Ctrl+J
@@ -307,18 +307,17 @@ export function StockAIChatDrawer({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-mono text-sm font-bold text-[#f0f6fc]">
-                  Signal AI Assistant
+                  Raytech Signal AI
                 </h3>
-                <span className="border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-[var(--cyan)] rounded-xs">
+                <span
+                  title="Jawaban menggunakan data pasar yang tersedia di Raytech Signal."
+                  className="border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-[var(--cyan)] rounded-xs cursor-help select-none"
+                >
                   GROUNDED
                 </span>
               </div>
               <p className="font-mono text-[11px] text-[#6d7c8a]">
-                Konteks aktif:{' '}
-                <span className="text-[#dbe5ee] font-semibold">
-                  {symbol || '—'}
-                </span>{' '}
-                {price > 0 && `(Rp${formatStockPrice(price)})`}
+                Konteks aktif · <span className="text-[#dbe5ee] font-semibold">{symbol}</span>
               </p>
             </div>
           </div>
@@ -342,12 +341,9 @@ export function StockAIChatDrawer({
           </div>
         </div>
 
-        {/* Quick Suggested Prompts Bar */}
+        {/* Quick Suggested Prompts Bar (No 'SARAN:' label) */}
         <div className="px-4 py-2.5 bg-[#0e1319] border-b border-[var(--line)] overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2 min-w-max">
-            <span className="font-mono text-[10px] text-[#647482] uppercase flex items-center gap-1">
-              Saran:
-            </span>
             {quickPrompts.map((p, idx) => {
               const Icon = p.icon
               return (
@@ -367,21 +363,14 @@ export function StockAIChatDrawer({
 
         {/* Message Stream Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 font-mono">
-          {/* Visual Greeting Card (Not sent to history API) */}
+          {/* Initial / Empty State */}
           {messages.length === 0 && (
-            <div className="bg-[#12171e] border border-[var(--line)] rounded-md p-4 text-[#dbe5ee] space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--cyan)]">
+            <div className="py-6 px-2 flex flex-col items-center justify-center text-center space-y-2">
+              <div className="w-8 h-8 rounded-full bg-[var(--cyan)]/10 border border-[var(--cyan)]/25 flex items-center justify-center text-[var(--cyan)] mb-1">
                 <Sparkles className="w-4 h-4" />
-                <span>Signal AI Assistant</span>
               </div>
-              <p className="text-xs text-[#cbd7e2] leading-relaxed">
-                Halo! Saya <strong>Signal AI</strong> untuk saham{' '}
-                <strong className="text-[var(--cyan)]">{symbol}</strong>.
-              </p>
-              <p className="text-xs text-[#8c9ca9] leading-relaxed">
-                Ada yang ingin ditanyakan mengenai kondisi teknikal, bandarmologi,
-                atau arus transaksi {symbol}? Silakan pilih saran pertanyaan di atas
-                atau ketik langsung pertanyaan Anda.
+              <p className="font-mono text-xs text-[#dbe5ee] font-medium">
+                Apa yang ingin dianalisis dari {symbol}?
               </p>
             </div>
           )}
@@ -405,7 +394,7 @@ export function StockAIChatDrawer({
                   {!isUser && (
                     <div className="flex items-center gap-1.5 mb-1 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
                       <Sparkles className="w-3 h-3" />
-                      Signal AI
+                      RAYTECH SIGNAL AI
                     </div>
                   )}
                   <div className="space-y-1">{renderMessageContent(msg.content)}</div>
@@ -414,16 +403,22 @@ export function StockAIChatDrawer({
             )
           })}
 
-          {/* Loading Indicator */}
+          {/* Temporary Assistant Loading Bubble (Matches Assistant Bubble Shape) */}
           {isSending && (
             <div className="flex flex-col items-start">
-              <div className="bg-[#12171e] border border-[var(--line)] rounded-md px-3.5 py-2.5 text-xs text-[#8c9ca9] flex items-center gap-2">
-                <div className="flex gap-1">
-                  <span className="w-1.5 h-1.5 bg-[var(--cyan)] rounded-full animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 bg-[var(--cyan)] rounded-full animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 bg-[var(--cyan)] rounded-full animate-bounce" />
+              <div className="max-w-[90%] rounded-md px-3.5 py-2.5 bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]">
+                <div className="flex items-center gap-1.5 mb-1.5 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
+                  <Sparkles className="w-3 h-3" />
+                  RAYTECH SIGNAL AI
                 </div>
-                <span>Signal AI sedang menganalisis...</span>
+                <div className="flex items-center gap-1.5 text-xs text-[#8c9ca9]">
+                  <span>Menganalisis data {symbol}</span>
+                  <span className="inline-flex items-center gap-1 text-[var(--cyan)] select-none pl-0.5">
+                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:0ms]" />
+                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:300ms]" />
+                  </span>
+                </div>
               </div>
             </div>
           )}
@@ -455,7 +450,7 @@ export function StockAIChatDrawer({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`Tanyakan teknikal, broker, risiko ${symbol}...`}
+              placeholder={`Tanyakan apa saja tentang ${symbol}...`}
               disabled={isSending}
               className="flex-1 bg-transparent text-xs text-[#f0f6fc] placeholder-[#556470] font-mono outline-hidden disabled:opacity-50"
             />
@@ -469,7 +464,7 @@ export function StockAIChatDrawer({
           </form>
 
           <p className="mt-2 text-[10px] text-center text-[#4a5866] font-mono">
-            Analisis berbasis data pasar IDX. Bukan saran investasi.
+            Analisis berbasis data pasar. Bukan rekomendasi investasi.
           </p>
         </div>
       </div>
