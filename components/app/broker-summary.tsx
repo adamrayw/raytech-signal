@@ -273,7 +273,7 @@ export function BrokerSummary({ data, isLoading = false }: BrokerSummaryProps) {
               TOP BUYERS (PEMBELI)
             </span>
             <span className="text-[10px] text-[#6d7c8a]">
-              Total: {formatTransactionValue(top_buyers.reduce((acc, b) => acc + b.value, 0))}
+              Total: {formatTransactionValue(top_buyers.reduce((acc: number, b: BrokerDetailItem) => acc + b.value, 0))}
             </span>
           </div>
 
@@ -336,7 +336,7 @@ export function BrokerSummary({ data, isLoading = false }: BrokerSummaryProps) {
               TOP SELLERS (PENJUAL)
             </span>
             <span className="text-[10px] text-[#6d7c8a]">
-              Total: {formatTransactionValue(top_sellers.reduce((acc, s) => acc + s.value, 0))}
+              Total: {formatTransactionValue(top_sellers.reduce((acc: number, s: BrokerDetailItem) => acc + s.value, 0))}
             </span>
           </div>
 

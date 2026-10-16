@@ -533,6 +533,72 @@ export async function getStockAI(symbol: string): Promise<SignalAIResponse> {
 
 export const getStockAIApi = getStockAI
 
+// 6b. Stock Signal AI Chat API
+export interface StockChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface StockChatRequest {
+  message: string
+  history?: StockChatMessage[]
+}
+
+export interface StockChatResponse {
+  symbol: string
+  answer: string
+  ai_assisted: boolean
+}
+
+export async function postStockChatApi(
+  symbol: string,
+  message: string,
+  history: StockChatMessage[] = [],
+  signal?: AbortSignal
+): Promise<StockChatResponse> {
+  const normalized = symbol.trim().toUpperCase()
+  const payload: StockChatRequest = {
+    message,
+    ...(history.length > 0 ? { history } : {}),
+  }
+
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/stocks/${encodeURIComponent(normalized)}/chat`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal,
+      }
+    )
+
+    if (!res.ok) {
+      throw new SignalApiError('Gagal mendapatkan respons Signal AI. Silakan coba lagi.', res.status)
+    }
+
+    const data = await res.json()
+    if (!data || typeof data.answer !== 'string') {
+      throw new SignalApiError('Gagal mendapatkan respons Signal AI. Silakan coba lagi.', res.status)
+    }
+
+    return {
+      symbol: data.symbol || normalized,
+      answer: data.answer,
+      ai_assisted: Boolean(data.ai_assisted),
+    }
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error
+    }
+    if (error instanceof SignalApiError) throw error
+    throw new SignalApiError('Gagal mendapatkan respons Signal AI. Silakan coba lagi.', 0)
+  }
+}
+
 // 7. Global market status (IDX)
 export interface MarketStatusInfo {
   state: 'open' | 'closed'
@@ -928,6 +994,58 @@ export function formatLot(lot: number | undefined | null): string {
   return `${formatStockPrice(lot)} lot`
 }
 
+export type BandarStatus =
+  | 'BIG ACCUMULATION'
+  | 'NORMAL ACCUMULATION'
+  | 'NEUTRAL'
+  | 'NORMAL DISTRIBUTION'
+  | 'BIG DISTRIBUTION'
+  | string
+
+export interface BrokerDetailItem {
+  code: string
+  name: string
+  type: 'D' | 'F' | 'A'
+  lot: number
+  value: number
+  avg_price: number
+}
+
+export interface BrokerSummaryResponse {
+  symbol: string
+  price: number
+  status: BandarStatus
+  summary_label: BandarStatus
+  buyer_percentage: number
+  seller_percentage: number
+  top1_concentration: number
+  top3_concentration: number
+  top5_concentration: number
+  net_bandar_value: number
+  net_bandar_volume: number
+  foreign_net_value: number
+  domestic_net_value: number
+  total_value: number
+  top_buyers: BrokerDetailItem[]
+  top_sellers: BrokerDetailItem[]
+  date?: string
+}
+
+export interface BrokerAccumulationPoint {
+  date: string
+  close: number
+  net_volume: number
+  net_value: number
+  cumulative_volume: number
+  cumulative_value: number
+}
+
+export interface BrokerAccumulationResponse {
+  symbol: string
+  period: string
+  data: BrokerAccumulationPoint[]
+}
+
 // Deterministic generator fallback for Broker Summary
 function generateDeterministicBrokerSummary(
   symbol: string,
@@ -1016,6 +1134,7 @@ function generateDeterministicBrokerSummary(
 
   return {
     symbol: symbol.toUpperCase(),
+    price,
     date: new Date().toISOString().split('T')[0],
     status,
     summary_label:

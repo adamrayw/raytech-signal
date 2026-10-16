@@ -73,7 +73,7 @@ export function Topbar({
                 {isLast ? (
                   <strong className="font-normal text-[#eafcff]">{item}</strong>
                 ) : (
-                  <Link
+                  <Link 
                     href={item.toLowerCase() === 'pasar' ? '/market' : item.toLowerCase() === 'watchlist' ? '/watchlist' : '/app'}
                     className="hover:text-[var(--cyan)] transition-colors"
                   >

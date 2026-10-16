@@ -98,14 +98,16 @@ export function AIAnalysis({
   const isNetForeignNegative = metrics.net_foreign < 0
   const netForeignFormatted = formatNetForeign(metrics.net_foreign)
 
-  // Badge label
-  const badgeLabel = ai_assisted
-    ? 'AI ASSISTED'
-    : ai_fallback
-    ? 'ANALISIS SISTEM'
-    : 'AI ASSISTED'
+  // Badge status logic
+  const isAiAssisted = data?.ai_assisted === true && data?.ai_fallback === false
 
-  const badgeClass = ai_assisted
+  const badgeLabel = isAiAssisted ? 'AI ASSISTED' : 'ANALISIS SISTEM'
+
+  const badgeTooltip = isAiAssisted
+    ? 'Narasi dibantu AI berdasarkan fakta dan metrik yang dihitung Raytech Signal.'
+    : 'Interpretasi dihasilkan langsung oleh engine Raytech Signal.'
+
+  const badgeClass = isAiAssisted
     ? 'border-[var(--cyan)]/30 bg-[var(--cyan)]/10 text-[var(--cyan)]'
     : 'border-white/10 bg-white/5 text-[#9aa8b5]'
 
@@ -119,6 +121,7 @@ export function AIAnalysis({
               SIGNAL AI
             </span>
             <span
+              title={badgeTooltip}
               className={`border px-1.5 py-0.5 font-mono text-[9px] tracking-wider ${badgeClass}`}
             >
               {badgeLabel}

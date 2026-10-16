@@ -28,6 +28,7 @@ import { ConfidenceMatrix } from './confidence-matrix'
 import { SignalDisclaimer } from './signal-disclaimer'
 import { StockNotFound, StockErrorState } from './empty-states'
 import { StockDetailSkeleton } from './loading-skeleton'
+import { StockAIChatDrawer } from './stock-ai-chat-drawer'
 
 interface StockDetailViewProps {
   ticker: string
@@ -216,12 +217,23 @@ export function StockDetailView({
             />
           </section>
 
-          {/* 3. Foreign Flow Activity */}
+          {/* 3. Signal AI Section (Fetches independently) */}
+          <section aria-label="Signal AI">
+            <AIAnalysis
+              data={aiData}
+              isLoading={isAiLoading}
+              error={aiError}
+              onRetry={loadAiData}
+              symbol={detail.symbol}
+            />
+          </section>
+
+          {/* 4. Foreign Flow Activity */}
           <section aria-label="Aktivitas transaksi">
             <ForeignFlow detail={detail} />
           </section>
 
-          {/* 4. Market Structure & Technical Indicators */}
+          {/* 5. Market Structure & Technical Indicators */}
           {analysis && (
             <section
               aria-label="Struktur pasar dan indikator"
@@ -232,20 +244,9 @@ export function StockDetailView({
             </section>
           )}
 
-          {/* 5. BANDARMOLOGI (Broker Summary & Akumulasi Historis) */}
+          {/* 6. BANDARMOLOGI (Broker Summary & Akumulasi Historis) */}
           <section aria-label="Bandarmologi">
             <BandarmologiSection symbol={detail.symbol} />
-          </section>
-
-          {/* 6. Signal AI Section (Fetches independently) */}
-          <section aria-label="Signal AI">
-            <AIAnalysis
-              data={aiData}
-              isLoading={isAiLoading}
-              error={aiError}
-              onRetry={loadAiData}
-              symbol={detail.symbol}
-            />
           </section>
 
           {/* 7. Scenario Analysis based on Support & Resistance */}
@@ -270,6 +271,13 @@ export function StockDetailView({
           <section aria-label="Informasi penting">
             <SignalDisclaimer />
           </section>
+
+          {/* 10. Floating Interactive Signal AI Chat Assistant */}
+          <StockAIChatDrawer
+            detail={detail}
+            analysis={analysis}
+            aiData={aiData}
+          />
         </div>
       ) : (
         <StockNotFound symbol={normalizedTicker} />
