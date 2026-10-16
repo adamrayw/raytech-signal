@@ -20,6 +20,7 @@ import { PriceChart } from './price-chart'
 import { ForeignFlow } from './foreign-flow'
 import { KeyMetrics } from './key-metrics'
 import { TechnicalStructure } from './technical-structure'
+import { BandarmologiSection } from './bandarmologi-section'
 import { AIAnalysis } from './ai-analysis'
 import { ScenarioAnalysis } from './scenario-analysis'
 import { RiskPanel } from './risk-panel'
@@ -231,7 +232,12 @@ export function StockDetailView({
             </section>
           )}
 
-          {/* 5. Signal AI Section (Fetches independently) */}
+          {/* 5. BANDARMOLOGI (Broker Summary & Akumulasi Historis) */}
+          <section aria-label="Bandarmologi">
+            <BandarmologiSection symbol={detail.symbol} />
+          </section>
+
+          {/* 6. Signal AI Section (Fetches independently) */}
           <section aria-label="Signal AI">
             <AIAnalysis
               data={aiData}
@@ -242,12 +248,12 @@ export function StockDetailView({
             />
           </section>
 
-          {/* 6. Scenario Analysis based on Support & Resistance */}
+          {/* 7. Scenario Analysis based on Support & Resistance */}
           <section aria-label="Analisis skenario">
             <ScenarioAnalysis aiData={aiData} analysis={analysis} />
           </section>
 
-          {/* 7. Key Risks & System Confidence */}
+          {/* 8. Key Risks & System Confidence */}
           <section
             aria-label="Risiko dan konteks analisis"
             className="grid grid-cols-1 lg:grid-cols-2 gap-6"
@@ -260,7 +266,7 @@ export function StockDetailView({
             <ConfidenceMatrix />
           </section>
 
-          {/* 8. Regulatory & Analytical Disclaimer */}
+          {/* 9. Regulatory & Analytical Disclaimer */}
           <section aria-label="Informasi penting">
             <SignalDisclaimer />
           </section>
