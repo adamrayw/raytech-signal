@@ -1,37 +1,886 @@
 'use client'
 
-import { ArrowUpRight, ChevronRight, Menu, Radio, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  Menu,
+  X,
+  Radio,
+  Sparkles,
+} from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { getStockDetailApi, formatStockPrice } from '@/lib/signal-api'
+import { LivePriceMarquee } from '@/components/live-price-marquee'
 
-const features = [
-  { title: 'Stock Analysis', text: 'Analyze a selected stock using structured market information and technical indicators.', body: 'BBCA\nTrend: Bullish\nRSI: 61.5' },
-  { title: 'Technical Indicators', text: 'Display the metrics that explain market context without overwhelming the view.', body: 'RSI · EMA · VOLUME\nSUPPORT · RESISTANCE · TREND' },
-  { title: 'AI Insight', text: 'Convert structured market information into concise, understandable analysis.', body: '“Momentum remains constructive while price approaches resistance.”' },
-  { title: 'Scenario Analysis', text: 'Present possible scenarios instead of deterministic predictions.', body: 'BULLISH  Break above 9,650\nNEUTRAL  Consolidation\nBEARISH  Break below 9,250' },
-  { title: 'Watchlist', text: 'Save selected stocks for easier monitoring.', body: 'COMING SOON' },
-  { title: 'Price Alerts', text: 'Track selected price or market conditions when they matter.', body: 'COMING SOON' },
-]
+/**
+ * Lightweight, single-fire IntersectionObserver hook for subtle scroll reveals.
+ * Does not replay when scrolling up and down, preventing distracting animation loops.
+ */
+function useInView(threshold = 0.12) {
+  const [inView, setInView] = useState(false)
+  const ref = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true)
+          observer.disconnect()
+        }
+      },
+      { threshold }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [threshold])
+
+  return [ref, inView] as const
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="section-label">{children}</p>
+}
 
 function SignalNavbar() {
   const [open, setOpen] = useState(false)
-  return <header className="site-header"><a className="brand" href="#top"><span>RAYTECH</span><b>/</b><strong>SIGNAL</strong></a><nav className={open ? 'nav-links is-open' : 'nav-links'}><a href="#product" onClick={() => setOpen(false)}>Product</a><a href="#methodology" onClick={() => setOpen(false)}>Methodology</a><a href="#features" onClick={() => setOpen(false)}>Features</a><a href="#about" onClick={() => setOpen(false)}>About</a></nav><div className="nav-actions"><span className="beta-dot"><i /> BETA</span><a className="raytech-link" href="https://raytech.cloud">Kembali ke Raytech <ArrowUpRight size={13} /></a><a className="nav-cta" href="/app">Buka Signal <ChevronRight size={14} /></a></div><button className="menu-button" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button></header>
+  return (
+    <header className="site-header">
+      <Link className="brand" href="/">
+        <span>RAYTECH</span>
+        <b>/</b>
+        <strong>SIGNAL</strong>
+      </Link>
+      <nav className={open ? 'nav-links is-open' : 'nav-links'}>
+        <a href="#features" onClick={() => setOpen(false)}>
+          Features
+        </a>
+        <a href="#preview" onClick={() => setOpen(false)}>
+          Preview
+        </a>
+        <a href="#ai" onClick={() => setOpen(false)}>
+          Signal AI
+        </a>
+        <a href="#alerts" onClick={() => setOpen(false)}>
+          Monitor
+        </a>
+      </nav>
+      <div className="nav-actions">
+        <span className="beta-dot">
+          <i /> BETA
+        </span>
+        <a
+          className="raytech-link"
+          href="https://raytech.cloud"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Raytech <ArrowUpRight size={13} />
+        </a>
+        <Link className="nav-cta group" href="/app">
+          <span>Buka Signal</span>
+          <ChevronRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" />
+        </Link>
+      </div>
+      <button
+        className="menu-button"
+        aria-label={open ? 'Tutup menu' : 'Buka menu'}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? <X /> : <Menu />}
+      </button>
+    </header>
+  )
 }
 
-import { LivePriceMarquee } from '@/components/live-price-marquee'
+function HeroMarketCard() {
+  return (
+    <div className="market-preview panel-grid font-mono">
+      {/* Topline status */}
+      <div className="preview-topline">
+        <span className="flex items-center gap-1.5 text-[#5e6a74]">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          MARKET INTELLIGENCE // BBCA
+        </span>
+        <span className="text-[#64727d]">IDX · 1D CONTEXT</span>
+      </div>
 
-function MarketPreview() {
-  return <div className="market-preview panel-grid"><div className="preview-topline"><span>MARKET INTELLIGENCE / PREVIEW</span><span>NOT REAL-TIME DATA</span></div><div className="quote-head"><div><span className="symbol">BBCA</span><span className="company">Bank Central Asia</span></div><div className="price"><strong>9,450</strong><span>+1.07%</span></div></div><div className="chart-wrap"><svg viewBox="0 0 600 190" role="img" aria-label="Illustrative BBCA price chart"><path className="chart-grid" d="M0 30H600M0 80H600M0 130H600M0 180H600" /><path className="chart-line" d="M0 145 C24 148 30 130 55 138 S91 110 112 120 S145 90 170 110 S203 82 222 96 S255 112 274 90 S305 100 327 68 S360 80 378 60 S412 80 435 62 S465 44 482 63 S514 35 534 48 S566 28 600 38" /><circle className="chart-dot" cx="600" cy="38" r="4" /></svg><div className="chart-axis"><span>09:00</span><span>11:00</span><span>13:00</span><span>15:00</span></div></div><div className="quote-stats"><span><b>MARKET</b>IDX</span><span><b>STATUS</b><em>OPEN</em></span><span><b>TIMEFRAME</b>1D</span><span><b>TREND</b><em>BULLISH</em></span><span><b>RSI</b>61.5</span><span><b>VOLUME</b>1.23x Avg</span></div><div className="insight"><span className="section-kicker"><Radio size={12} /> AI INSIGHT</span><p>Momentum remains constructive while price approaches the current resistance area. A confirmed break above resistance may indicate continuation, while rejection could increase short-term consolidation risk.</p><small>Last updated · 14:32 WIB</small></div></div>
+      {/* Quote Head */}
+      <div className="quote-head">
+        <div>
+          <span className="symbol text-[#f0f6fc]">BBCA</span>
+          <span className="company text-[#7f8f9e]">Bank Central Asia Tbk.</span>
+        </div>
+        <div className="price">
+          <strong className="text-[#ffffff]">5.175</strong>
+          <span className="text-[var(--cyan)] font-mono text-sm">+0,98%</span>
+        </div>
+      </div>
+
+      {/* Minimalistic illustrative chart with draw-on-reveal */}
+      <div className="chart-wrap">
+        <svg viewBox="0 0 600 170" role="img" aria-label="Illustrative BBCA price chart">
+          <path className="chart-grid" d="M0 25H600M0 70H600M0 115H600M0 160H600" />
+          <path
+            className="chart-line motion-chart-line"
+            d="M0 135 C30 138 50 115 80 120 S130 95 160 105 S210 75 240 90 S290 95 320 70 S370 80 400 55 S450 75 480 50 S530 40 560 45 S585 30 600 32"
+          />
+          <circle className="chart-dot" cx="600" cy="32" r="4" />
+        </svg>
+        <div className="chart-axis text-[10px] text-[#4f5a64]">
+          <span>09:00</span>
+          <span>11:00</span>
+          <span>13:30</span>
+          <span>15:00</span>
+        </div>
+      </div>
+
+      {/* Key Stats Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-t border-b border-[var(--line)] my-3 text-xs">
+        <div>
+          <span className="text-[9px] text-[#5d6973] block">TREND</span>
+          <b className="text-[var(--cyan)] font-normal">BULLISH</b>
+        </div>
+        <div>
+          <span className="text-[9px] text-[#5d6973] block">RSI 14</span>
+          <b className="text-[#d7e2ec] font-normal">61.5</b>
+        </div>
+        <div>
+          <span className="text-[9px] text-[#5d6973] block">SUPPORT</span>
+          <b className="text-[#d7e2ec] font-normal">5.050</b>
+        </div>
+        <div>
+          <span className="text-[9px] text-[#5d6973] block">RESISTANCE</span>
+          <b className="text-[#d7e2ec] font-normal">5.250</b>
+        </div>
+      </div>
+
+      {/* Broker & Foreign Flow Snapshot */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] pb-3 border-b border-[var(--line)]">
+        <div className="bg-[#0b0f14] p-2 border border-white/5 transition-colors hover:border-[#354350]">
+          <span className="text-[9px] text-[#607180] block uppercase tracking-wider">
+            Broker Accumulation
+          </span>
+          <div className="text-[#cad5e0] mt-0.5">
+            Top Buyer: <span className="text-[var(--cyan)]">KZ</span> (Rp42,8 M) @ 5.120
+          </div>
+        </div>
+        <div className="bg-[#0b0f14] p-2 border border-white/5 transition-colors hover:border-[#354350]">
+          <span className="text-[9px] text-[#607180] block uppercase tracking-wider">
+            Foreign Flow
+          </span>
+          <div className="text-emerald-400 mt-0.5 font-medium">
+            Net Buy Asing +Rp68,4 M
+          </div>
+        </div>
+      </div>
+
+      {/* AI Insight Badge */}
+      <div className="insight pt-3">
+        <span className="section-kicker flex items-center gap-1.5 text-[10px] text-[var(--cyan)]">
+          <Radio size={12} />
+          RAYTECH SIGNAL AI
+        </span>
+        <p className="text-[#9cb0be] text-xs leading-relaxed mt-1 mb-0">
+          Momentum teknikal dan akumulasi broker KZ saling mengonfirmasi di atas support 5.050. Risiko terbatas selama harga bertahan di atas EMA 20.
+        </p>
+      </div>
+    </div>
+  )
 }
-
-function SectionLabel({ children }: { children: React.ReactNode }) { return <p className="section-label">{children}</p> }
-function ArrowLink({ children }: { children: React.ReactNode }) { return <a className="arrow-link" href="#launch">{children} <ChevronRight size={15} /></a> }
 
 export function SignalLanding() {
-  return <main id="top"><SignalNavbar /><LivePriceMarquee /><section className="hero shell" id="product"><div className="hero-copy"><SectionLabel>RAYTECH / SIGNAL <span>BETA</span></SectionLabel><h1>Market intelligence,<br /><em>without the noise.</em></h1><p className="hero-sub">Structured data.<br /><strong>AI-assisted interpretation.</strong></p><p className="hero-body">Raytech Signal combines structured market data, technical indicators, and AI-assisted analysis to help you understand market conditions with more clarity.</p><div className="hero-actions"><a className="primary-link" href="/app">Buka Signal <ChevronRight size={16} /></a><a className="secondary-link" href="#methodology">How it works</a></div><small className="hero-note">Currently focused on Indonesian equities.</small></div><MarketPreview /></section><section className="principles shell" id="about"><div className="principles-intro"><SectionLabel>THE SIGNAL APPROACH</SectionLabel><h2>Clarity is<br />a feature.</h2></div><div className="principle-grid">{[['01','Data First','AI does not invent market data. Analysis begins with structured financial information.'],['02','Structured Analysis','Technical indicators and market context are processed before AI interpretation.'],['03','AI Assisted','AI explains structured information in a more understandable and practical format.']].map(([n,t,d]) => <article key={n}><span className="index">{n}</span><h3>{t}</h3><p>{d}</p></article>)}</div></section><section className="methodology shell" id="methodology"><div className="section-heading"><SectionLabel>METHODOLOGY</SectionLabel><h2>From market data<br /><em>to understandable insight.</em></h2></div><div className="flow">{[['01','MARKET DATA','Prices, volume, and relevant market information.'],['02','INDICATOR ENGINE','Technical metrics calculated from structured data.'],['03','STRUCTURED ANALYSIS','Trend, momentum, support, resistance, and context.'],['04','AI INTERPRETATION','AI explains processed data without changing values.'],['05','SIGNAL OUTPUT','Structured market insight and scenario analysis.']].map(([n,t,d], i) => <div className="flow-step" key={n}><span>{n}</span><div><b>{t}</b><p>{d}</p></div>{i < 4 && <ChevronRight className="flow-arrow" size={18} />}</div>)}</div></section><section className="features shell" id="features"><div className="section-heading row-heading"><div><SectionLabel>PRODUCT CAPABILITIES</SectionLabel><h2>Built for focused analysis.</h2></div><p>Everything you need to understand the market context. Nothing that gets in the way.</p></div><div className="feature-grid">{features.map((f, i) => <article className="feature" key={f.title}><span className="feature-number">0{i + 1}</span><h3>{f.title}</h3><p>{f.text}</p><pre>{f.body}</pre>{i > 3 && <span className="coming">COMING SOON</span>}</article>)}</div></section><section className="dashboard-section shell"><div className="section-heading"><SectionLabel>ANALYSIS PREVIEW</SectionLabel><h2>One view.<br /><em>The context that matters.</em></h2></div><Dashboard /></section><section className="ai-section shell"><div className="ai-copy"><SectionLabel>SIGNAL AI</SectionLabel><h2>AI interprets.<br /><em>Data stays factual.</em></h2><p>Signal uses AI as an interpretation layer, not as the source of financial data.</p><p className="technical-note">AI output is constrained to the structured data provided by Signal.</p></div><div className="ai-architecture"><div className="architecture-flow">{['STRUCTURED MARKET DATA','SIGNAL ANALYSIS ENGINE','VALIDATED CONTEXT','AI INTERPRETATION','READABLE INSIGHT'].map((x, i) => <div key={x}><span>{x}</span>{i < 4 && <b>↓</b>}</div>)}</div><pre><span>{'{'}</span>{'\n  "symbol": "BBCA",\n  "price": 9450,\n  "rsi_14": 61.5,\n  "support": 9250,\n  "resistance": 9650,\n  "trend": "bullish"\n'}<span>{'}'}</span><br /><br /><i>“Momentum remains constructive while price approaches resistance.”</i></pre></div></section><section className="roadmap shell"><div className="section-heading"><SectionLabel>PRODUCT STATUS</SectionLabel><h2>Built in public.<br /><em>Improved continuously.</em></h2></div><div className="roadmap-list">{[['BETA','Stock Analysis'],['BETA','Technical Indicators'],['BETA','AI Interpretation'],['BUILDING','Watchlist'],['BUILDING','Price Alerts'],['PLANNED','Telegram Integration'],['EXPLORING','Portfolio Intelligence']].map(([s,n]) => <div key={n}><span className={'status '+s.toLowerCase()}>{s}</span><b>{n}</b><ChevronRight size={15} /></div>)}</div></section><section className="why shell"><div><SectionLabel>WHY SIGNAL</SectionLabel><h2>Less noise.<br /><em>More context.</em></h2></div><div className="why-grid">{[['01','Focused','Only show information that helps explain current market conditions.'],['02','Transparent','Separate factual market data from AI-generated interpretation.'],['03','Practical','Present scenarios and risk context instead of deterministic predictions.']].map(([n,t,d]) => <article key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></article>)}</div></section><section className="disclaimer shell"><div><SectionLabel>IMPORTANT INFORMATION</SectionLabel><h2>Analysis, not advice.</h2></div><div className="disclaimer-content"><p>Raytech Signal provides market analysis and informational content only. It does not provide financial advice, investment recommendations, or guarantees of future performance.</p><div className="disclaimer-notes"><p>Market data may be delayed depending on the underlying data provider.</p><p>Always perform your own research before making investment decisions.</p></div></div></section><section className="final-cta shell" id="launch"><SectionLabel>RAYTECH / SIGNAL</SectionLabel><h2>See the market<br /><em>with more context.</em></h2><p>Structured analysis and AI-assisted interpretation in one focused workspace.</p><div><a className="primary-link" href="/app">Buka Signal <ChevronRight size={16} /></a><a className="secondary-link" href="https://raytech.cloud">Kembali ke Raytech <ArrowUpRight size={14} /></a></div></section><footer className="footer shell"><div><a className="brand" href="#top"><span>RAYTECH</span><b>/</b><strong>SIGNAL</strong></a><p>AI Stock &amp; Market Intelligence</p></div><div className="footer-links"><a href="#product">Product</a><a href="#methodology">Methodology</a><a href="#features">Status</a><a href="https://raytech.cloud">Raytech</a></div><span className="footer-beta">BETA</span><div className="footer-bottom"><span>© 2026 Raytech</span><span>Built by Adam.</span><span>Informational use only. Not financial advice.</span></div></footer></main>
-}
+  // Intersection observers for single-trigger scroll reveals
+  const [featuresRef, featuresInView] = useInView()
+  const [previewRef, previewInView] = useInView()
+  const [aiRef, aiInView] = useInView()
+  const [alertsRef, alertsInView] = useInView()
+  const [ctaRef, ctaInView] = useInView()
 
-function Dashboard() { return <div className="dashboard"><aside><div className="dash-brand">R / SIGNAL</div><div className="dash-search"><Search size={13} /> Search</div><small>WATCHLIST</small>{['BBCA','BBRI','BMRI','TLKM'].map((x, i) => <div className={i === 0 ? 'watch active' : 'watch'} key={x}><b>{x}</b><span>{['9,450','4,180','6,225','2,860'][i]}</span></div>)}</aside><div className="dash-main"><div className="dash-title"><div><span>INDONESIA / IDX</span><h3>BBCA <small>Bank Central Asia</small></h3></div><div className="dash-price"><b>9,450</b><em>+1.07%</em></div></div><div className="dash-chart"><svg viewBox="0 0 700 190"><path className="chart-grid" d="M0 30H700M0 80H700M0 130H700M0 180H700" /><path className="chart-line" d="M0 150 C40 155 48 120 75 135 S120 110 150 125 S190 70 225 105 S270 120 300 80 S340 97 370 66 S420 75 450 55 S490 90 520 62 S560 40 585 60 S630 28 700 42" /></svg><div className="range-tabs"><span>1D</span><span>1W</span><span>1M</span><span>3M</span><span>1Y</span></div></div><div className="key-metrics"><small>KEY METRICS</small>{[['TREND','Bullish'],['RSI','61.5'],['EMA20','9,315'],['EMA50','9,100'],['SUPPORT','9,250'],['RESISTANCE','9,650']].map(([a,b]) => <div key={a}><span>{a}</span><b className={a === 'TREND' ? 'cyan' : ''}>{b}</b></div>)}</div><div className="analysis"><div><small>AI ANALYSIS</small><h4>Market Context</h4><p>Momentum remains constructive with price trading above key moving averages.</p></div><div><small>POTENTIAL SCENARIOS</small><p><b className="cyan">Bullish</b> Break above 9,650</p><p><b>Neutral</b> Consolidation</p><p><b className="red">Bearish</b> Break below 9,250</p></div><div><small>RISK</small><p>Price is approaching resistance and short-term momentum may weaken if buying volume declines.</p></div></div></div></div> }
+  const coreFeatures = [
+    {
+      num: '01',
+      title: 'Market Overview',
+      desc: 'Pantau market movers, harga, perubahan, dan kondisi pasar dalam satu tampilan.',
+      tag: 'MARKET',
+    },
+    {
+      num: '02',
+      title: 'Technical Analysis',
+      desc: 'Trend, momentum, RSI, EMA, volume, support, resistance, dan risk context.',
+      tag: 'INDICATORS',
+    },
+    {
+      num: '03',
+      title: 'Broker Flow',
+      desc: 'Lihat akumulasi dan distribusi broker, average transaction price, serta historical broker accumulation.',
+      tag: 'ACCUMULATION',
+    },
+    {
+      num: '04',
+      title: 'Foreign Flow',
+      desc: 'Pantau aktivitas beli dan jual asing serta net foreign sebagai konteks aliran dana.',
+      tag: 'MONEY FLOW',
+    },
+    {
+      num: '05',
+      title: 'Raytech Signal AI',
+      desc: 'AI yang memahami saham aktif dan menjawab berdasarkan data aktual Raytech Signal.',
+      tag: 'CONTEXT AI',
+    },
+    {
+      num: '06',
+      title: 'Smart Alerts',
+      desc: 'Buat alert harga, RSI, support, atau resistance dan dapatkan notifikasi saat kondisi terpenuhi.',
+      tag: 'NOTIFICATIONS',
+    },
+  ]
+
+  return (
+    <main id="top" className="bg-[#080a0d] text-[#e7edf2] selection:bg-[var(--cyan)]/20 overflow-x-hidden">
+      {/* 00 Navigation & Live Marquee */}
+      <SignalNavbar />
+      <LivePriceMarquee />
+
+      {/* ==================================================
+          01 HERO (Staggered Reveal on page mount)
+          ================================================== */}
+      <section className="hero shell" id="product">
+        <div className="hero-copy">
+          {/* 1. Eyebrow */}
+          <div className="motion-fade-up" style={{ animationDelay: '0ms' }}>
+            <SectionLabel>
+              RAYTECH / SIGNAL <span>BETA</span>
+            </SectionLabel>
+          </div>
+
+          {/* 2. Headline */}
+          <div className="motion-fade-up" style={{ animationDelay: '80ms' }}>
+            <h1>
+              Market intelligence,
+              <br />
+              <em>without the noise.</em>
+            </h1>
+          </div>
+
+          {/* 3. Subheadline & Body */}
+          <div className="motion-fade-up" style={{ animationDelay: '160ms' }}>
+            <p className="hero-sub font-mono text-base text-[#c8d4df] mt-6 mb-3">
+              Analisis pasar saham Indonesia berbasis data, teknikal, broker flow, foreign flow, dan AI kontekstual.
+            </p>
+
+            <p className="hero-body max-w-md text-sm text-[#8493a1] leading-relaxed mb-8">
+              Raytech Signal menyatukan struktur harga objektif, kalkulasi indikator matematis, dan kecerdasan buatan dalam satu workspace terfokus untuk saham IDX.
+            </p>
+          </div>
+
+          {/* 4. CTA Actions */}
+          <div className="motion-fade-up" style={{ animationDelay: '240ms' }}>
+            <div className="hero-actions flex items-center gap-5 mt-7">
+              <Link className="primary-link text-xs inline-flex group" href="/app">
+                <span>Buka Signal</span>
+                <ChevronRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
+              </Link>
+              <a className="secondary-link text-xs group" href="#features">
+                <span>Lihat Fitur</span>
+              </a>
+            </div>
+
+            <small className="hero-note text-[#58636d] font-mono text-[11px] mt-6 block">
+              Fokus pada ekuitas Bursa Efek Indonesia (IDX).
+            </small>
+          </div>
+        </div>
+
+        {/* 5. Product Preview Card */}
+        <div className="motion-fade-up" style={{ animationDelay: '320ms' }}>
+          <HeroMarketCard />
+        </div>
+      </section>
+
+      {/* ==================================================
+          02 CORE FEATURES (Scroll Reveal + Feature Hover)
+          ================================================== */}
+      <section
+        ref={featuresRef}
+        className={`features shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          featuresInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+        }`}
+        id="features"
+      >
+        <div className="section-heading mb-12">
+          <SectionLabel>
+            CORE CAPABILITIES <span>02</span>
+          </SectionLabel>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+              Everything you need
+              <br />
+              <em className="text-[#8896a2]">to read the market.</em>
+            </h2>
+            <p className="max-w-xs text-xs text-[#7d8d9c] font-mono leading-relaxed">
+              Enam fondasi analitik untuk memahami konteks pergerakan saham IDX secara komprehensif.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 border-t border-l border-[var(--line)]">
+          {coreFeatures.map((item) => (
+            <article
+              key={item.num}
+              className="group min-h-[220px] p-6 border-r border-b border-[var(--line)] bg-[#0a0e13]/60 relative flex flex-col justify-between hover:bg-[#0d1218] hover:border-[#354350] transition-all duration-200"
+            >
+              <div>
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#62717d]">
+                  <span className="text-[var(--cyan)] font-semibold transition-all duration-200 group-hover:text-cyan-300 group-hover:drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">
+                    {item.num}
+                  </span>
+                  <span className="border border-white/5 bg-white/5 px-1.5 py-0.5 tracking-wider transition-colors duration-200 group-hover:border-white/10 group-hover:bg-white/10">
+                    {item.tag}
+                  </span>
+                </div>
+                <h3 className="text-lg font-normal text-[#f0f6fc] mt-5 mb-2.5 font-mono transition-transform duration-200 group-hover:translate-x-1">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-[#8a99a7] leading-relaxed transition-colors duration-200 group-hover:text-[#9fb0bf]">
+                  {item.desc}
+                </p>
+              </div>
+
+              <div className="pt-4 mt-2 border-t border-white/5 flex items-center justify-between font-mono text-[10px] text-[#556472] transition-colors duration-200 group-hover:border-white/10">
+                <span>IDX CONTEXT</span>
+                <span className="text-[var(--cyan)] opacity-70 group-hover:opacity-100 transition-opacity">
+                  AKTIF
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* ==================================================
+          03 PRODUCT PREVIEW (Scroll Reveal + Chart Draw)
+          ================================================== */}
+      <section
+        ref={previewRef}
+        className={`dashboard-section shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          previewInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+        }`}
+        id="preview"
+      >
+        <div className="section-heading mb-10">
+          <SectionLabel>
+            ANALYSIS WORKSPACE <span>03</span>
+          </SectionLabel>
+          <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+            One stock.
+            <br />
+            <em className="text-[#8896a2]">Full context.</em>
+          </h2>
+          <p className="hero-body max-w-2xl text-sm text-[#8c9ca9] mt-4 leading-relaxed">
+            Price action, technical structure, broker activity, foreign flow, and AI analysis—without switching between multiple tools.
+          </p>
+        </div>
+
+        {/* Large Product Workspace Mockup */}
+        <div className="border border-[var(--line)] bg-[#0d1117] p-4 sm:p-6 lg:p-7 shadow-2xl font-mono">
+          {/* Top Bar inside mockup */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-xl sm:text-2xl font-bold text-[#ffffff] tracking-wider">
+                BBCA
+              </span>
+              <span className="text-xs text-[#7d8e9e] font-sans">
+                Bank Central Asia Tbk.
+              </span>
+              <span className="border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-[#697a88]">
+                IDX
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-bold text-base text-[#ffffff]">Rp5.175</span>
+              <span className="text-[var(--cyan)] text-xs">+0,98%</span>
+              <span className="text-[10px] text-[#5b6a77] ml-2 hidden sm:inline">
+                Vol: 1,24 M
+              </span>
+            </div>
+          </div>
+
+          {/* Main Grid: Left Chart/Metrics + Right Flows & AI */}
+          <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Left Col: Chart & Technical Structure (7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              {/* Chart container */}
+              <div className="border border-white/5 bg-[#0a0e13] p-4">
+                <div className="flex items-center justify-between text-[10px] text-[#697987] mb-3">
+                  <span className="text-[#d4e1ec]">PERGERAKAN HARGA &amp; EMA 20/50</span>
+                  <div className="flex gap-2">
+                    <span className="text-[var(--cyan)] font-semibold">1D</span>
+                    <span>1W</span>
+                    <span>1M</span>
+                    <span>1Y</span>
+                  </div>
+                </div>
+
+                <svg viewBox="0 0 650 160" className="w-full h-36">
+                  <path stroke="#ffffff0a" strokeWidth="1" d="M0 20H650M0 60H650M0 100H650M0 140H650" />
+                  <path
+                    fill="none"
+                    stroke="#22d3ee"
+                    strokeWidth="2"
+                    className={previewInView ? 'motion-chart-line' : ''}
+                    d="M0 120 C40 125 70 100 110 105 S180 80 220 90 S290 65 330 75 S400 80 440 60 S520 65 560 45 S610 35 650 38"
+                  />
+                  <path
+                    fill="none"
+                    stroke="#3b82f6"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 4"
+                    d="M0 135 C50 130 120 115 180 110 S300 95 380 85 S500 70 650 55"
+                  />
+                  <circle cx="650" cy="38" r="4" fill="#22d3ee" />
+                </svg>
+
+                <div className="flex justify-between text-[9px] text-[#556472] mt-2 pt-2 border-t border-white/5">
+                  <span>SUPPORT: 5.050</span>
+                  <span className="text-[var(--cyan)]">HARGA AKTIF: 5.175</span>
+                  <span>RESISTANCE: 5.250</span>
+                </div>
+              </div>
+
+              {/* Key Technicals Row */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
+                  <span className="text-[9px] text-[#556472] block">TREND</span>
+                  <b className="text-[var(--cyan)] font-normal text-xs">Bullish</b>
+                </div>
+                <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
+                  <span className="text-[9px] text-[#556472] block">RSI 14</span>
+                  <b className="text-[#e2ecf5] font-normal text-xs">61.5 (Neutral-High)</b>
+                </div>
+                <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
+                  <span className="text-[9px] text-[#556472] block">EMA 20</span>
+                  <b className="text-[#e2ecf5] font-normal text-xs">5.050</b>
+                </div>
+                <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
+                  <span className="text-[9px] text-[#556472] block">RISK BIAS</span>
+                  <b className="text-emerald-400 font-normal text-xs">Low-Medium</b>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Col: Broker Summary & Foreign Flow (5 cols) */}
+            <div className="lg:col-span-5 space-y-3">
+              {/* Broker flow table preview */}
+              <div className="border border-white/5 bg-[#0a0e13] p-3.5 transition-colors hover:border-[#354350]">
+                <div className="flex justify-between items-center text-[10px] text-[#697987] pb-2 border-b border-white/5">
+                  <span className="text-[var(--cyan)] uppercase tracking-wider font-semibold">
+                    Broker Summary
+                  </span>
+                  <span>Top Accumulation</span>
+                </div>
+                <div className="space-y-1.5 mt-2.5 text-[11px]">
+                  <div className="flex justify-between text-[#cad6e2]">
+                    <span>1. KZ (CLSA Sekuritas)</span>
+                    <span className="text-emerald-400">+Rp42,8 M @ 5.120</span>
+                  </div>
+                  <div className="flex justify-between text-[#cad6e2]">
+                    <span>2. CC (Mandiri Sekuritas)</span>
+                    <span className="text-emerald-400">+Rp24,1 M @ 5.135</span>
+                  </div>
+                  <div className="flex justify-between text-[#cad6e2]">
+                    <span>3. YU (CGS International)</span>
+                    <span className="text-emerald-400">+Rp18,5 M @ 5.110</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Foreign flow card */}
+              <div className="border border-white/5 bg-[#0a0e13] p-3.5 transition-colors hover:border-[#354350]">
+                <div className="flex justify-between items-center text-[10px] text-[#697987] pb-1.5 border-b border-white/5">
+                  <span className="uppercase tracking-wider font-semibold text-[#8fa0af]">
+                    Foreign Money Flow
+                  </span>
+                  <span className="text-emerald-400 font-bold">NET BUY</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 text-xs">
+                  <span className="text-[#8494a2]">Akumulasi Asing:</span>
+                  <span className="text-[#ffffff] font-bold">+Rp68,4 Miliar</span>
+                </div>
+              </div>
+
+              {/* Quick AI & Alert Actions Bar */}
+              <div className="p-3 border border-[var(--cyan)]/20 bg-[var(--cyan)]/[0.04] text-[11px] text-[#9bb0c0] flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-[var(--cyan)] shrink-0 animate-pulse" />
+                  Raytech Signal AI Context Aktif
+                </span>
+                <Link
+                  href="/analyze/BBCA"
+                  className="text-[var(--cyan)] hover:underline flex items-center gap-0.5 text-[10px] group"
+                >
+                  <span>Buka Detail</span>
+                  <ArrowRight size={10} className="transition-transform duration-200 group-hover:translate-x-1" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================================================
+          04 RAYTECH SIGNAL AI (Scroll Reveal)
+          ================================================== */}
+      <section
+        ref={aiRef}
+        className={`ai-section shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          aiInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+        }`}
+        id="ai"
+      >
+        <div className="ai-copy">
+          <SectionLabel>
+            CONTEXTUAL INTELLIGENCE <span>04</span>
+          </SectionLabel>
+
+          <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+            Ask the market,
+            <br />
+            <em>in context.</em>
+          </h2>
+
+          <p className="hero-body max-w-lg text-sm text-[#8c9ca9] mt-6 leading-relaxed">
+            Raytech Signal AI memahami saham yang sedang Anda analisis dan menggunakan data Raytech Signal sebagai konteks—mulai dari teknikal, broker flow, foreign flow, hingga level penting.
+          </p>
+
+          <div className="flex items-center gap-2 mt-6 font-mono text-[11px]">
+            <span className="px-2 py-0.5 border border-[var(--cyan)]/40 bg-[var(--cyan)]/10 text-[var(--cyan)] font-bold uppercase tracking-wider">
+              GROUNDED
+            </span>
+            <span className="text-[#657787]">
+              Grounded in Raytech market context.
+            </span>
+          </div>
+
+          <div className="mt-8">
+            <Link className="primary-link text-xs inline-flex group" href="/analyze/BBCA">
+              <span>Coba Signal AI di BBCA</span>
+              <ChevronRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Mini Contextual Conversation Mockup */}
+        <div className="border border-[var(--line)] bg-[#0c1016] p-4 sm:p-6 shadow-2xl font-mono text-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-[var(--line)] pb-3 mb-4">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--cyan)] shadow-[0_0_8px_var(--cyan)] animate-pulse" />
+              <span className="text-[#f0f6fc] font-semibold text-xs">
+                Raytech Signal AI
+              </span>
+            </div>
+            <span className="text-[10px] text-[#6a7b8a]">
+              Konteks: <strong className="text-[#ffffff]">BBCA</strong>
+            </span>
+          </div>
+
+          {/* Conversation history items */}
+          <div className="space-y-3.5">
+            {/* User message 1 */}
+            <div className="flex justify-end">
+              <div className="max-w-[85%] border border-[var(--line)] bg-[#121820] text-[#d6e3ee] p-2.5 text-[11px] leading-relaxed">
+                Broker mana yang paling banyak akumulasi?
+              </div>
+            </div>
+
+            {/* Assistant response 1 */}
+            <div className="flex justify-start">
+              <div className="max-w-[90%] border-l-2 border-l-[var(--cyan)] border border-white/5 bg-[#0f141a] p-3 text-[11px] text-[#9fb0be] leading-relaxed space-y-1">
+                <span className="text-[9px] text-[var(--cyan)] font-bold tracking-wider uppercase block">
+                  ANALISIS BROKER FLOW
+                </span>
+                <p className="font-sans text-[#cbd8e4] m-0">
+                  Berdasarkan broker flow terbaru, akumulasi net buy terbesar tercatat melalui{' '}
+                  <strong className="text-[#ffffff] font-mono">KZ</strong> sebesar{' '}
+                  <strong className="text-[var(--cyan)] font-mono">Rp42,8 M</strong> dengan harga rata-rata beli di{' '}
+                  <strong className="text-[#ffffff] font-mono">Rp5.120</strong>, didukung aliran beli konsisten dalam 3 sesi perdagangan terakhir.
+                </p>
+              </div>
+            </div>
+
+            {/* User message 2 */}
+            <div className="flex justify-end">
+              <div className="max-w-[85%] border border-[var(--line)] bg-[#121820] text-[#d6e3ee] p-2.5 text-[11px] leading-relaxed">
+                Apakah broker flow dan teknikal saat ini saling mendukung?
+              </div>
+            </div>
+
+            {/* Assistant response 2 */}
+            <div className="flex justify-start">
+              <div className="max-w-[90%] border-l-2 border-l-[var(--cyan)] border border-white/5 bg-[#0f141a] p-3 text-[11px] text-[#9fb0be] leading-relaxed space-y-1">
+                <span className="text-[9px] text-[var(--cyan)] font-bold tracking-wider uppercase block">
+                  KONFIRMASI STRUKTUR
+                </span>
+                <p className="font-sans text-[#cbd8e4] m-0">
+                  Ya. Akumulasi net buy KZ dan CC sejalan dengan struktur teknikal di mana harga bertahan di atas EMA 20 (Rp5.050) dan momentum RSI 61.5 yang mengarah konstruktif menuju resistance Rp5.250.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-[var(--line)] text-[10px] text-[#556472] flex items-center justify-between">
+            <span>DATA TERIKAT WAKTU NYATA</span>
+            <span>NO HALLUCINATED PRICES</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================================================
+          05 WATCHLIST + ALERTS (Scroll Reveal + Alert Toast Entry)
+          ================================================== */}
+      <section
+        ref={alertsRef}
+        className={`why shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          alertsInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+        }`}
+        id="alerts"
+      >
+        <div className="mb-10">
+          <SectionLabel>
+            MONITORING SYSTEM <span>05</span>
+          </SectionLabel>
+          <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+            Monitor what matters.
+          </h2>
+          <p className="hero-body max-w-xl text-sm text-[#8c9ca9] mt-3 leading-relaxed">
+            Pantau saham pilihan Anda dan terima notifikasi otomatis saat indikator atau harga mencapai level kritis.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Sisi Kiri: Watchlist */}
+          <div className="border border-[var(--line)] bg-[#0a0e13] p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between font-mono text-[10px] text-[#647482] pb-3 border-b border-[var(--line)]">
+                <span className="text-[var(--cyan)] font-semibold tracking-wider uppercase">
+                  WATCHLIST
+                </span>
+                <span>AKSES CEPAT</span>
+              </div>
+              <h3 className="text-lg font-normal text-[#f0f6fc] mt-4 mb-2 font-mono">
+                Pantau Saham Favorit
+              </h3>
+              <p className="text-xs text-[#8494a2] leading-relaxed mb-5">
+                Simpan saham yang Anda pantau dan akses analisisnya lebih cepat.
+              </p>
+
+              {/* Watchlist items table mock */}
+              <div className="space-y-2 font-mono text-xs">
+                {[
+                  { sym: 'BBCA', name: 'Bank Central Asia', price: '5.175', chg: '+0,98%', pos: true },
+                  { sym: 'BMRI', name: 'Bank Mandiri', price: '5.150', chg: '+0,49%', pos: true },
+                  { sym: 'TLKM', name: 'Telkom Indonesia', price: '2.840', chg: '-0,70%', pos: false },
+                  { sym: 'ASII', name: 'Astra International', price: '4.980', chg: '+1,22%', pos: true },
+                ].map((s) => (
+                  <div
+                    key={s.sym}
+                    className="flex items-center justify-between p-2.5 border border-white/5 bg-[#0e1319] hover:border-[#354350] transition-colors"
+                  >
+                    <div>
+                      <span className="font-bold text-[#f0f6fc] mr-2">{s.sym}</span>
+                      <span className="text-[10px] text-[#697987] hidden sm:inline">
+                        {s.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[#e2ecf5]">{s.price}</span>
+                      <span className={`text-[11px] ${s.pos ? 'text-[var(--cyan)]' : 'text-[#ef7979]'}`}>
+                        {s.chg}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-5 mt-4 border-t border-[var(--line)] flex justify-end">
+              <Link
+                href="/watchlist"
+                className="text-xs text-[var(--cyan)] font-mono hover:underline flex items-center gap-1 group"
+              >
+                <span>Buka Watchlist</span>
+                <ArrowRight size={12} className="transition-transform duration-200 group-hover:translate-x-1" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Sisi Kanan: Smart Alerts */}
+          <div className="border border-[var(--line)] bg-[#0a0e13] p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between font-mono text-[10px] text-[#647482] pb-3 border-b border-[var(--line)]">
+                <span className="text-[var(--cyan)] font-semibold tracking-wider uppercase">
+                  SMART ALERTS
+                </span>
+                <span>IN-APP NOTIFICATIONS</span>
+              </div>
+              <h3 className="text-lg font-normal text-[#f0f6fc] mt-4 mb-2 font-mono">
+                Notifikasi Kondisi Terpenuhi
+              </h3>
+              <p className="text-xs text-[#8494a2] leading-relaxed mb-5">
+                Dapatkan notifikasi ketika harga, RSI, support, atau resistance memenuhi kondisi yang Anda tentukan.
+              </p>
+
+              {/* Toast style alert visual with reveal transition */}
+              <div
+                className={`border border-[#222e3b] bg-[#0c1016] p-4 font-mono border-l-2 border-l-[var(--cyan)] shadow-xl transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  alertsInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+                }`}
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--cyan)] shadow-[0_0_6px_var(--cyan)] animate-pulse" />
+                    <span className="text-[10px] tracking-wider text-[#8fa0af] font-semibold uppercase">
+                      ALERT TRIGGERED
+                    </span>
+                  </div>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-xs bg-[var(--cyan)]/20 text-[var(--cyan)] font-bold tracking-wider uppercase">
+                    BARU
+                  </span>
+                </div>
+
+                <div className="pt-3 pb-1">
+                  <div className="font-bold text-sm text-[#f0f6fc] tracking-wider">
+                    BBCA
+                  </div>
+                  <div className="text-xs text-[#cad5df] font-medium mt-0.5">
+                    Harga menembus target
+                  </div>
+                  <div className="font-mono text-xs text-[var(--cyan)] font-semibold mt-2">
+                    Rp5.175 &gt; Rp5.000
+                  </div>
+                </div>
+
+                <div className="pt-3 mt-1 flex justify-end">
+                  <span className="text-[11px] text-[var(--cyan)] font-mono font-medium flex items-center gap-1 group cursor-pointer">
+                    <span>Lihat Analisis</span>
+                    <ArrowRight size={12} className="transition-transform duration-200 group-hover:translate-x-1" />
+                  </span>
+                </div>
+              </div>
+
+              {/* Supported alert conditions */}
+              <div className="flex flex-wrap gap-1.5 mt-4 font-mono text-[9px] text-[#697987]">
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  Harga &gt; Target
+                </span>
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  Harga &lt; Target
+                </span>
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  Break Resistance
+                </span>
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  Break Support
+                </span>
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  RSI &gt; 70
+                </span>
+                <span className="border border-white/5 bg-white/5 px-2 py-0.5">
+                  RSI &lt; 30
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-5 mt-4 border-t border-[var(--line)] flex justify-end">
+              <Link
+                href="/app"
+                className="text-xs text-[var(--cyan)] font-mono hover:underline flex items-center gap-1 group"
+              >
+                <span>Atur Alert Anda</span>
+                <ArrowRight size={12} className="transition-transform duration-200 group-hover:translate-x-1" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================================================
+          06 FINAL CTA & FOOTER (Scroll Reveal)
+          ================================================== */}
+      <section
+        ref={ctaRef}
+        className={`final-cta shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          ctaInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+        }`}
+        id="launch"
+      >
+        <SectionLabel>RAYTECH / SIGNAL</SectionLabel>
+        <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+          See the market
+          <br />
+          <em>with more context.</em>
+        </h2>
+        <p className="hero-body max-w-xl mx-auto text-sm text-[#8c9ca9] mt-5 mb-8 leading-relaxed">
+          Structured market data, technical analysis, broker activity, alerts, and contextual AI in one workspace.
+        </p>
+
+        <div className="flex justify-center items-center gap-5">
+          <Link className="primary-link text-xs inline-flex px-6 py-3 font-mono group" href="/app">
+            <span>Buka Raytech Signal</span>
+            <ChevronRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
+          </Link>
+          <a
+            className="secondary-link text-xs font-mono group"
+            href="https://raytech.cloud"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span>Kembali ke Raytech</span>
+            <ArrowUpRight size={13} className="inline ml-1 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </a>
+        </div>
+
+        <p className="font-mono text-[11px] text-[#55636f] mt-6">
+          Analisis berbasis data pasar. Bukan rekomendasi investasi.
+        </p>
+      </section>
+
+      {/* Footer */}
+      <footer className="footer shell">
+        <div>
+          <Link className="brand" href="#top">
+            <span>RAYTECH</span>
+            <b>/</b>
+            <strong>SIGNAL</strong>
+          </Link>
+          <p className="text-xs text-[#6e7d8c] mt-2">
+            Market intelligence workspace untuk saham Indonesia.
+          </p>
+        </div>
+
+        <div className="footer-links font-mono text-xs">
+          <a href="#features">Features</a>
+          <a href="#preview">Preview</a>
+          <a href="#ai">Signal AI</a>
+          <a href="#alerts">Watchlist &amp; Alerts</a>
+          <a href="https://raytech.cloud" target="_blank" rel="noreferrer">
+            Raytech Cloud
+          </a>
+        </div>
+
+        <span className="footer-beta font-mono text-xs">BETA</span>
+
+        <div className="footer-bottom font-mono text-[10px] text-[#52606c]">
+          <span>© 2026 Raytech.</span>
+          <span>Built by Adam.</span>
+          <span>Informational use only. Not financial advice.</span>
+        </div>
+      </footer>
+    </main>
+  )
+}
 
 export default SignalLanding
