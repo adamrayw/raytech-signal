@@ -12,6 +12,7 @@ import {
   markAllNotificationsRead,
   formatRelativeTime,
 } from '@/lib/signal-api'
+import { FloatingAlertToast } from '@/components/app/floating-alert-toast'
 
 interface TopbarProps {
   breadcrumb?: string[]
@@ -40,16 +41,75 @@ export function Topbar({
   const [loadingNotifications, setLoadingNotifications] = useState<boolean>(false)
   const bellRef = useRef<HTMLDivElement | null>(null)
 
+  // Attention layer states & refs for new notification detection
+  const seenNotificationIdsRef = useRef<Set<number>>(new Set())
+  const initializedRef = useRef<boolean>(false)
+  const [alertToast, setAlertToast] = useState<NotificationItem | null>(null)
+  const [newAlertCount, setNewAlertCount] = useState<number>(0)
+  const [bellPulse, setBellPulse] = useState<boolean>(false)
+  const [badgePop, setBadgePop] = useState<boolean>(false)
+  const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const bellTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const badgeTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
   const fetchNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([])
       setUnreadCount(0)
+      seenNotificationIdsRef.current.clear()
+      initializedRef.current = false
+      setAlertToast(null)
       return
     }
     try {
       const res = await getNotifications({ limit: 30 })
-      setNotifications(res.items || [])
-      setUnreadCount(res.unread_count || 0)
+      const fetchedItems = res.items || []
+      const fetchedUnread = res.unread_count || 0
+
+      setNotifications(fetchedItems)
+      setUnreadCount(fetchedUnread)
+
+      // FIRST FETCH: simpan baseline IDs, JANGAN tampilkan toast
+      if (!initializedRef.current) {
+        fetchedItems.forEach((item) => seenNotificationIdsRef.current.add(item.id))
+        initializedRef.current = true
+        return
+      }
+
+      // SUBSEQUENT FETCH: bandingkan notification IDs dengan yang sudah dilihat
+      const newItems = fetchedItems.filter(
+        (item) => !seenNotificationIdsRef.current.has(item.id)
+      )
+
+      if (newItems.length > 0) {
+        // Update seen IDs
+        newItems.forEach((item) => seenNotificationIdsRef.current.add(item.id))
+
+        // Trigger floating alert toast (tampilkan notification terbaru)
+        setAlertToast(newItems[0])
+        setNewAlertCount(newItems.length)
+
+        // Auto-dismiss 7 detik
+        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current)
+        toastTimeoutRef.current = setTimeout(() => {
+          setAlertToast(null)
+          setNewAlertCount(0)
+        }, 7000)
+
+        // Trigger bell pulse/ring animation (~2s)
+        setBellPulse(true)
+        if (bellTimeoutRef.current) clearTimeout(bellTimeoutRef.current)
+        bellTimeoutRef.current = setTimeout(() => {
+          setBellPulse(false)
+        }, 2000)
+
+        // Trigger badge pop animation (~450ms)
+        setBadgePop(true)
+        if (badgeTimeoutRef.current) clearTimeout(badgeTimeoutRef.current)
+        badgeTimeoutRef.current = setTimeout(() => {
+          setBadgePop(false)
+        }, 450)
+      }
     } catch {
       // Unauthenticated or network error - ignore silently
     }
@@ -71,6 +131,9 @@ export function Topbar({
     return () => {
       clearInterval(intervalId)
       window.removeEventListener('focus', handleFocus)
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current)
+      if (bellTimeoutRef.current) clearTimeout(bellTimeoutRef.current)
+      if (badgeTimeoutRef.current) clearTimeout(badgeTimeoutRef.current)
     }
   }, [fetchNotifications])
 
@@ -125,6 +188,38 @@ export function Topbar({
     } catch {
       // ignore
     }
+  }
+
+  const handleToastClose = () => {
+    // Hanya tutup toast, JANGAN mark notification sebagai read
+    setAlertToast(null)
+    setNewAlertCount(0)
+  }
+
+  const handleToastViewAnalysis = async (symbol: string, notificationId: number) => {
+    // 1. Mark as read jika belum read
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n))
+    )
+    setUnreadCount((prev) => Math.max(0, prev - 1))
+    try {
+      await markNotificationRead(notificationId)
+    } catch {
+      // ignore
+    }
+
+    // 2. Dismiss toast
+    setAlertToast(null)
+    setNewAlertCount(0)
+
+    // 3. Navigate ke /analyze/{symbol}
+    router.push(`/analyze/${encodeURIComponent(symbol.toUpperCase())}`)
+  }
+
+  const handleToastOpenNotifications = () => {
+    setAlertToast(null)
+    setNewAlertCount(0)
+    setBellOpen(true)
   }
 
   const [marketInfo, setMarketInfo] = useState<{
@@ -255,12 +350,25 @@ export function Topbar({
         <div ref={bellRef} className="relative shrink-0">
           <button
             onClick={handleToggleBell}
-            className="relative flex h-8 w-8 items-center justify-center border border-transparent text-[#73828d] transition-colors hover:border-[var(--line)] hover:bg-[#0d1117] hover:text-white cursor-pointer"
+            className={`relative flex h-8 w-8 items-center justify-center border transition-all cursor-pointer ${
+              bellPulse
+                ? 'border-[var(--cyan)]/60 bg-[var(--cyan)]/10 text-white shadow-[0_0_12px_rgba(34,211,238,0.25)]'
+                : 'border-transparent text-[#73828d] hover:border-[var(--line)] hover:bg-[#0d1117] hover:text-white'
+            }`}
             aria-label="Notifikasi"
           >
-            <Bell size={14} className={unreadCount > 0 ? 'text-[#f0f6fc]' : ''} />
+            <Bell
+              size={14}
+              className={`${unreadCount > 0 ? 'text-[#f0f6fc]' : ''} ${
+                bellPulse ? 'animate-bell-ring text-[var(--cyan)]' : ''
+              }`}
+            />
             {unreadCount > 0 ? (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--cyan)] text-[#090d12] font-mono font-bold text-[9px] flex items-center justify-center leading-none shadow-[0_0_8px_rgba(56,189,248,0.4)]">
+              <span
+                className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--cyan)] text-[#090d12] font-mono font-bold text-[9px] flex items-center justify-center leading-none shadow-[0_0_8px_rgba(56,189,248,0.4)] ${
+                  badgePop ? 'animate-badge-pop' : ''
+                }`}
+              >
                 {unreadCount > 99 ? '99+' : unreadCount > 9 ? '9+' : unreadCount}
               </span>
             ) : null}
@@ -308,23 +416,40 @@ export function Topbar({
                       onClick={() => handleNotificationClick(item)}
                       className={`p-3 text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
                         !item.is_read
-                          ? 'bg-[var(--cyan)]/[0.05] hover:bg-[var(--cyan)]/[0.1]'
-                          : 'hover:bg-white/5 opacity-75'
+                          ? 'bg-[var(--cyan)]/[0.07] hover:bg-[var(--cyan)]/[0.12]'
+                          : 'hover:bg-white/5 opacity-65'
                       }`}
                     >
-                      {!item.is_read && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--cyan)] mt-1.5 shrink-0 animate-pulse" />
+                      {!item.is_read ? (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--cyan)] mt-1.5 shrink-0 shadow-[0_0_6px_var(--cyan)] animate-pulse" />
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-transparent mt-1.5 shrink-0" />
                       )}
-                      <div className={`flex-1 min-w-0 ${item.is_read ? 'pl-3.5' : ''}`}>
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-xs text-[#f0f6fc] truncate">
-                            {item.title}
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`font-semibold text-xs truncate ${
+                                !item.is_read ? 'text-white' : 'text-[#8997a3]'
+                              }`}
+                            >
+                              {item.title}
+                            </span>
+                            {!item.is_read && (
+                              <span className="text-[8px] px-1 py-0.2 rounded-xs bg-[var(--cyan)]/20 text-[var(--cyan)] font-bold tracking-wider shrink-0 uppercase">
+                                BARU
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[9px] text-[#647482] whitespace-nowrap shrink-0">
                             {formatRelativeTime(item.created_at)}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#93a2b0] mt-1 leading-relaxed">
+                        <p
+                          className={`text-[11px] mt-1 leading-relaxed ${
+                            !item.is_read ? 'text-[#b1c0cd]' : 'text-[#6e7e8d]'
+                          }`}
+                        >
                           {item.message}
                         </p>
                       </div>
@@ -436,6 +561,15 @@ export function Topbar({
           </button>
         )}
       </div>
+
+      {/* Attention Layer: Floating Alert Toast */}
+      <FloatingAlertToast
+        item={alertToast}
+        newCount={newAlertCount}
+        onClose={handleToastClose}
+        onViewAnalysis={handleToastViewAnalysis}
+        onOpenNotifications={handleToastOpenNotifications}
+      />
     </header>
   )
 }
