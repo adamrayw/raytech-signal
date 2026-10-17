@@ -47,7 +47,7 @@ export default function AppPage() {
   ]
 
   return (
-    <AppShell breadcrumb={['Signal', 'Ringkasan']}>
+    <AppShell breadcrumb={['Signal', 'Ringkasan']} showMarquee>
       <div className="space-y-6">
         {/* Workspace Header */}
         <WorkspaceHeader />

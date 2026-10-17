@@ -6,6 +6,7 @@ import { Topbar } from './topbar'
 import { CommandPalette } from './command-palette'
 import { MethodologyModal } from './methodology-modal'
 import { StatusModal } from './status-modal'
+import { LivePriceMarquee } from '@/components/live-price-marquee'
 
 interface AppShellProps {
   children: React.ReactNode
@@ -14,9 +15,10 @@ interface AppShellProps {
     isOpen: boolean
     label: string
   }
+  showMarquee?: boolean
 }
 
-export function AppShell({ children, breadcrumb, marketStatus }: AppShellProps) {
+export function AppShell({ children, breadcrumb, marketStatus, showMarquee = true }: AppShellProps) {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [methodologyOpen, setMethodologyOpen] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
@@ -53,6 +55,8 @@ export function AppShell({ children, breadcrumb, marketStatus }: AppShellProps) 
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
           marketStatus={marketStatus}
         />
+
+        {showMarquee && <LivePriceMarquee />}
 
         <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-[1400px] w-full mx-auto">
           {children}
