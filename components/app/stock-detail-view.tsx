@@ -201,6 +201,7 @@ export function StockDetailView({
           <section aria-label="Informasi saham">
             <StockHeader
               detail={detail}
+              analysis={analysis}
               onRefresh={handleRefresh}
               isRefreshing={isRefreshing}
             />

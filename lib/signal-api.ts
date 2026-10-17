@@ -753,6 +753,285 @@ export async function removeFromWatchlist(symbol: string): Promise<void> {
   }
 }
 
+// 9b. Alerts API Functions & Types
+export type AlertType =
+  | 'price_above'
+  | 'price_below'
+  | 'rsi_above'
+  | 'rsi_below'
+  | 'break_support'
+  | 'break_resistance'
+
+export interface AlertItem {
+  id: number
+  symbol: string
+  alert_type: AlertType
+  target_value: number
+  reference_value: number | null
+  is_active: boolean
+  last_condition: boolean | null
+  last_triggered_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AlertsResponse {
+  count: number
+  items: AlertItem[]
+}
+
+export interface CreateAlertPayload {
+  symbol: string
+  alert_type: AlertType
+  target_value: number
+}
+
+export interface UpdateAlertPayload {
+  is_active?: boolean
+  target_value?: number
+}
+
+export async function getAlerts(): Promise<AlertsResponse> {
+  const res = await fetch(`${API_BASE_URL}/alerts`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal memuat alert', res.status, detail)
+  }
+
+  return await res.json()
+}
+
+export async function createAlert(payload: CreateAlertPayload): Promise<AlertItem> {
+  const res = await fetch(`${API_BASE_URL}/alerts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({
+      symbol: payload.symbol.trim().toUpperCase(),
+      alert_type: payload.alert_type,
+      target_value: Number(payload.target_value),
+    }),
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal membuat alert', res.status, detail)
+  }
+
+  return await res.json()
+}
+
+export async function updateAlert(
+  id: number,
+  payload: UpdateAlertPayload
+): Promise<AlertItem> {
+  const res = await fetch(`${API_BASE_URL}/alerts/${id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal memperbarui alert', res.status, detail)
+  }
+
+  return await res.json()
+}
+
+export async function deleteAlert(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/alerts/${id}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal menghapus alert', res.status, detail)
+  }
+}
+
+// 9c. Notifications API Functions & Types
+export interface NotificationItem {
+  id: number
+  alert_id: number | null
+  symbol: string
+  title: string
+  message: string
+  is_read: boolean
+  created_at: string
+}
+
+export interface NotificationsResponse {
+  unread_count: number
+  count: number
+  items: NotificationItem[]
+}
+
+export async function getNotifications(params?: {
+  unread_only?: boolean
+  limit?: number
+}): Promise<NotificationsResponse> {
+  const query = new URLSearchParams()
+  if (params?.unread_only !== undefined) {
+    query.set('unread_only', String(params.unread_only))
+  }
+  if (params?.limit !== undefined) {
+    query.set('limit', String(params.limit))
+  }
+
+  const qs = query.toString() ? `?${query.toString()}` : ''
+  const res = await fetch(`${API_BASE_URL}/notifications${qs}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal memuat notifikasi', res.status, detail)
+  }
+
+  return await res.json()
+}
+
+export async function markNotificationRead(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal menandai notifikasi telah dibaca', res.status, detail)
+  }
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    throw new SignalApiError('Belum masuk', 401)
+  }
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const err = await res.json()
+      detail = err.detail || ''
+    } catch {
+      // ignore
+    }
+    throw new SignalApiError(detail || 'Gagal menandai semua notifikasi telah dibaca', res.status, detail)
+  }
+}
+
+export function formatRelativeTime(dateStr: string | undefined): string {
+  if (!dateStr) return ''
+  try {
+    const d = new Date(dateStr)
+    const now = new Date()
+    const diffMs = now.getTime() - d.getTime()
+    if (isNaN(diffMs)) return dateStr
+
+    const diffSec = Math.floor(diffMs / 1000)
+    if (diffSec < 60) return 'Baru saja'
+
+    const diffMin = Math.floor(diffSec / 60)
+    if (diffMin < 60) return `${diffMin} menit lalu`
+
+    const diffHours = Math.floor(diffMin / 60)
+    if (diffHours < 24) return `${diffHours} jam lalu`
+
+    const diffDays = Math.floor(diffHours / 24)
+    if (diffDays < 7) return `${diffDays} hari lalu`
+
+    return formatIndonesianDate(dateStr)
+  } catch {
+    return dateStr
+  }
+}
+
 // 10. Market Movers API
 export async function getMarketMoversApi(): Promise<MarketMoversResponse> {
   const cacheKey = 'market:movers'

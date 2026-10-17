@@ -1,10 +1,17 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Search, Bell, Menu, Star, LogOut, Settings, ChevronDown } from 'lucide-react'
+import { Search, Bell, Menu, Star, LogOut, Settings, ChevronDown, Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import {
+  NotificationItem,
+  getNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  formatRelativeTime,
+} from '@/lib/signal-api'
 
 interface TopbarProps {
   breadcrumb?: string[]
@@ -26,6 +33,100 @@ export function Topbar({
   const [bellOpen, setBellOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const { user, loading: authLoading, login, logout } = useAuth()
+
+  // Notification states
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [unreadCount, setUnreadCount] = useState<number>(0)
+  const [loadingNotifications, setLoadingNotifications] = useState<boolean>(false)
+  const bellRef = useRef<HTMLDivElement | null>(null)
+
+  const fetchNotifications = useCallback(async () => {
+    if (!user) {
+      setNotifications([])
+      setUnreadCount(0)
+      return
+    }
+    try {
+      const res = await getNotifications({ limit: 30 })
+      setNotifications(res.items || [])
+      setUnreadCount(res.unread_count || 0)
+    } catch {
+      // Unauthenticated or network error - ignore silently
+    }
+  }, [user])
+
+  // Polling every 60s & on window focus
+  useEffect(() => {
+    fetchNotifications()
+
+    const intervalId = setInterval(() => {
+      fetchNotifications()
+    }, 60000)
+
+    const handleFocus = () => {
+      fetchNotifications()
+    }
+    window.addEventListener('focus', handleFocus)
+
+    return () => {
+      clearInterval(intervalId)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [fetchNotifications])
+
+  // Click outside to close notification dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false)
+      }
+    }
+    if (bellOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [bellOpen])
+
+  const handleToggleBell = () => {
+    const next = !bellOpen
+    setBellOpen(next)
+    if (next) {
+      fetchNotifications()
+    }
+  }
+
+  const handleNotificationClick = async (item: NotificationItem) => {
+    if (!item.is_read) {
+      // Optimistic update
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
+      )
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+      try {
+        await markNotificationRead(item.id)
+      } catch {
+        // ignore
+      }
+    }
+    setBellOpen(false)
+    if (item.symbol) {
+      router.push(`/analyze/${encodeURIComponent(item.symbol.toUpperCase())}`)
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    // Optimistic update
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    setUnreadCount(0)
+    try {
+      await markAllNotificationsRead()
+    } catch {
+      // ignore
+    }
+  }
+
   const [marketInfo, setMarketInfo] = useState<{
     isOpen: boolean
     label: string
@@ -151,36 +252,86 @@ export function Topbar({
         </div>
 
         {/* Notification Bell */}
-        <div className="relative shrink-0">
+        <div ref={bellRef} className="relative shrink-0">
           <button
-            onClick={() => setBellOpen(!bellOpen)}
-            className="relative flex h-8 w-8 items-center justify-center border border-transparent text-[#73828d] transition-colors hover:border-[var(--line)] hover:bg-[#0d1117] hover:text-white"
+            onClick={handleToggleBell}
+            className="relative flex h-8 w-8 items-center justify-center border border-transparent text-[#73828d] transition-colors hover:border-[var(--line)] hover:bg-[#0d1117] hover:text-white cursor-pointer"
             aria-label="Notifikasi"
           >
-            <Bell size={14} />
-            <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[var(--cyan)]" />
+            <Bell size={14} className={unreadCount > 0 ? 'text-[#f0f6fc]' : ''} />
+            {unreadCount > 0 ? (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--cyan)] text-[#090d12] font-mono font-bold text-[9px] flex items-center justify-center leading-none shadow-[0_0_8px_rgba(56,189,248,0.4)]">
+                {unreadCount > 99 ? '99+' : unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            ) : null}
           </button>
 
           {bellOpen && (
-            <div className="absolute right-0 mt-2 w-72 border border-[var(--line)] bg-[#0d1117] p-3 shadow-2xl z-50">
-              <div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
-                <span className="font-mono text-[10px] tracking-wider text-[var(--cyan)]">
-                  NOTIFIKASI
-                </span>
-                <span className="font-mono text-[9px] text-[#5d6b77]">0 BARU</span>
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-24px)] border border-[var(--line)] bg-[#0d1117] shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100 flex flex-col">
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-[var(--line)] p-3 bg-[#0f141b]">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-[#f0f6fc]">
+                    Notifikasi
+                  </span>
+                  {unreadCount > 0 && (
+                    <span className="px-1.5 py-0.5 bg-[var(--cyan)]/20 text-[var(--cyan)] font-mono text-[9px] rounded-xs font-bold">
+                      {unreadCount} baru
+                    </span>
+                  )}
+                </div>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    className="font-mono text-[10px] text-[var(--cyan)] hover:underline transition-all cursor-pointer"
+                  >
+                    Tandai semua dibaca
+                  </button>
+                )}
               </div>
-              <div className="py-4 text-center">
-                <p className="font-mono text-xs text-[#818f9c]">Belum ada notifikasi baru.</p>
-                <p className="mt-1 font-mono text-[10px] text-[#55636f]">
-                  Pemberitahuan perubahan kondisi teknikal akan muncul di sini.
-                </p>
+
+              {/* Notification List Body */}
+              <div className="max-h-80 overflow-y-auto divide-y divide-[var(--line)] font-mono">
+                {notifications.length === 0 ? (
+                  <div className="py-8 text-center space-y-1 px-4">
+                    <Bell size={20} className="mx-auto text-[#435260] mb-2" />
+                    <p className="text-xs text-[#d3dfea]">Tidak ada notifikasi baru.</p>
+                    <p className="text-[10px] text-[#6d7e8e]">
+                      Alert yang terpicu akan muncul di sini.
+                    </p>
+                  </div>
+                ) : (
+                  notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => handleNotificationClick(item)}
+                      className={`p-3 text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
+                        !item.is_read
+                          ? 'bg-[var(--cyan)]/[0.05] hover:bg-[var(--cyan)]/[0.1]'
+                          : 'hover:bg-white/5 opacity-75'
+                      }`}
+                    >
+                      {!item.is_read && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--cyan)] mt-1.5 shrink-0 animate-pulse" />
+                      )}
+                      <div className={`flex-1 min-w-0 ${item.is_read ? 'pl-3.5' : ''}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-xs text-[#f0f6fc] truncate">
+                            {item.title}
+                          </span>
+                          <span className="text-[9px] text-[#647482] whitespace-nowrap shrink-0">
+                            {formatRelativeTime(item.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#93a2b0] mt-1 leading-relaxed">
+                          {item.message}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
-              <button
-                onClick={() => setBellOpen(false)}
-                className="w-full border-t border-[var(--line)] pt-2 font-mono text-[10px] text-[#6b7a87] hover:text-[var(--cyan)] cursor-pointer"
-              >
-                Tutup
-              </button>
             </div>
           )}
         </div>

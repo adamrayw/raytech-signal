@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   StockDetail,
+  StockAnalysis,
   formatStockPrice,
   formatStockPercent,
   formatLargeVolume,
@@ -10,18 +11,22 @@ import {
   getWatchlist,
   addToWatchlist,
   removeFromWatchlist,
+  getAlerts,
 } from '@/lib/signal-api'
-import { Star, Share2, RefreshCw, Check, X } from 'lucide-react'
+import { Star, Share2, RefreshCw, Check, X, Bell } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import { CreateAlertModal } from './create-alert-modal'
 
 interface StockHeaderProps {
   detail: StockDetail
+  analysis?: StockAnalysis | null
   onRefresh?: () => void
   isRefreshing?: boolean
 }
 
 export function StockHeader({
   detail,
+  analysis,
   onRefresh,
   isRefreshing = false,
 }: StockHeaderProps) {
@@ -31,6 +36,8 @@ export function StockHeader({
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false)
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null)
   const [copiedToast, setCopiedToast] = useState<boolean>(false)
+  const [alertModalOpen, setAlertModalOpen] = useState<boolean>(false)
+  const [activeAlertCount, setActiveAlertCount] = useState<number>(0)
 
   // Check if current stock is in user's watchlist
   useEffect(() => {
@@ -56,6 +63,29 @@ export function StockHeader({
       isMounted = false
     }
   }, [user, detail.symbol])
+
+  // Check active alerts for this ticker
+  const fetchAlertCount = useCallback(async () => {
+    if (!user) {
+      setActiveAlertCount(0)
+      return
+    }
+    try {
+      const res = await getAlerts()
+      const count = res.items.filter(
+        (a) =>
+          a.symbol.trim().toUpperCase() === detail.symbol.trim().toUpperCase() &&
+          a.is_active
+      ).length
+      setActiveAlertCount(count)
+    } catch {
+      setActiveAlertCount(0)
+    }
+  }, [user, detail.symbol])
+
+  useEffect(() => {
+    fetchAlertCount()
+  }, [fetchAlertCount])
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg)
@@ -210,6 +240,31 @@ export function StockHeader({
             )}
           </div>
 
+          {/* Buat Alert */}
+          <button
+            onClick={() => setAlertModalOpen(true)}
+            className={`flex h-8 items-center gap-1.5 px-2.5 sm:px-3 py-1.5 font-mono text-xs transition-colors border cursor-pointer ${
+              activeAlertCount > 0
+                ? 'border-[var(--cyan)]/40 bg-[var(--cyan)]/10 text-[var(--cyan)]'
+                : 'border-white/10 bg-[#10151b] text-[#8898a6] hover:border-[var(--line)] hover:text-white'
+            }`}
+            title="Buat notifikasi target harga atau indikator teknikal"
+          >
+            <Bell
+              size={13}
+              className={activeAlertCount > 0 ? 'text-[var(--cyan)] fill-[var(--cyan)]/20' : 'text-[#647482]'}
+            />
+            <span className="whitespace-nowrap">
+              {activeAlertCount > 0 ? (
+                <>
+                  Alert <span className="text-[10px] opacity-80">· {activeAlertCount}</span>
+                </>
+              ) : (
+                'Buat Alert'
+              )}
+            </span>
+          </button>
+
           {/* Share */}
           <div className="relative">
             <button
@@ -355,6 +410,17 @@ export function StockHeader({
           </div>
         </div>
       )}
+
+      {/* Create Alert Modal */}
+      <CreateAlertModal
+        isOpen={alertModalOpen}
+        onClose={() => setAlertModalOpen(false)}
+        symbol={detail.symbol}
+        currentPrice={detail.price}
+        support={analysis?.support}
+        resistance={analysis?.resistance}
+        onAlertChange={fetchAlertCount}
+      />
     </div>
   )
 }
