@@ -565,9 +565,19 @@ export default function MarketPage() {
         </section>
 
         {/* Footer Note */}
-        <footer className="border-t border-[var(--line)] pt-4 font-mono text-[11px] text-[#55636f] flex flex-col sm:flex-row justify-between gap-2">
-          <span>RAYTECH / SIGNAL · MONITORING PASAR REAL-TIME</span>
-          <span>DATA BURSA EFEK INDONESIA (IDX) · BUKAN SARAN INVESTASI</span>
+        <footer className="border-t border-[var(--line)] pt-4 font-mono text-[11px] text-[#55636f] flex flex-col sm:flex-row justify-between items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>RAYTECH / SIGNAL</span>
+            <span>&bull;</span>
+            <a href="https://raytech.cloud/terms" target="_blank" rel="noreferrer" className="text-[#8795a1] hover:text-[var(--cyan)] transition-colors no-underline">
+              Syarat &amp; Ketentuan Layanan
+            </a>
+            <span>&bull;</span>
+            <a href="https://raytech.cloud/privacy" target="_blank" rel="noreferrer" className="text-[#8795a1] hover:text-[var(--cyan)] transition-colors no-underline">
+              Kebijakan Privasi Data
+            </a>
+          </div>
+          <span>DATA IDX LANGSUNG &bull; BUKAN SARAN INVESTASI</span>
         </footer>
       </div>
     </AppShell>

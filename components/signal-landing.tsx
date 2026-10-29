@@ -866,6 +866,12 @@ export function SignalLanding() {
           <a href="#preview">Preview</a>
           <a href="#ai">Signal AI</a>
           <a href="#alerts">Watchlist &amp; Alerts</a>
+          <a href="https://raytech.cloud/terms" target="_blank" rel="noreferrer">
+            Syarat &amp; Ketentuan Layanan
+          </a>
+          <a href="https://raytech.cloud/privacy" target="_blank" rel="noreferrer">
+            Kebijakan Privasi Data
+          </a>
           <a href="https://raytech.cloud" target="_blank" rel="noreferrer">
             Raytech Cloud
           </a>
@@ -873,10 +879,42 @@ export function SignalLanding() {
 
         <span className="footer-beta font-mono text-xs">BETA</span>
 
-        <div className="footer-bottom font-mono text-[10px] text-[#52606c]">
-          <span>© 2026 Raytech.</span>
-          <span>Built by Adam.</span>
-          <span>Informational use only. Not financial advice.</span>
+        <div className="footer-bottom font-mono text-[10px] text-[#52606c] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span className="text-white/80 font-medium">Raytech Signal</span>
+            <span className="text-white/30">&bull;</span>
+            <a
+              href="https://raytech.cloud/terms"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[#8795a1] hover:text-[var(--cyan)] transition-colors no-underline"
+            >
+              Syarat &amp; Ketentuan Layanan
+            </a>
+            <span className="text-white/30">&bull;</span>
+            <a
+              href="https://raytech.cloud/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[#8795a1] hover:text-[var(--cyan)] transition-colors no-underline"
+            >
+              Kebijakan Privasi Data
+            </a>
+            <span className="text-white/30">&bull;</span>
+            <a
+              href="https://raytech.cloud/#contact"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[#8795a1] hover:text-[var(--cyan)] transition-colors no-underline"
+            >
+              Contact / Support
+            </a>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span>&copy; 2026 Raytech.</span>
+            <span>&bull;</span>
+            <span>Informational use only. Not financial advice.</span>
+          </div>
         </div>
       </footer>
     </main>
