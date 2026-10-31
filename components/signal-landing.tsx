@@ -47,7 +47,8 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function SignalNavbar() {
   const [open, setOpen] = useState(false)
   return (
-    <header className="site-header">
+    <header className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[#080a0d]/90 backdrop-blur-md transition-all">
+      <div className="site-header">
       <Link className="brand" href="/">
         <span>RAYTECH</span>
         <b>/</b>
@@ -64,7 +65,7 @@ function SignalNavbar() {
           Signal AI
         </a>
         <a href="#alerts" onClick={() => setOpen(false)}>
-          Monitor
+          Alerts
         </a>
       </nav>
       <div className="nav-actions">
@@ -91,6 +92,7 @@ function SignalNavbar() {
       >
         {open ? <X /> : <Menu />}
       </button>
+      </div>
     </header>
   )
 }
@@ -271,7 +273,7 @@ export function SignalLanding() {
               Analisis pasar saham Indonesia berbasis data, teknikal, broker flow, foreign flow, dan AI kontekstual.
             </p>
 
-            <p className="hero-body max-w-md text-sm text-[#8493a1] leading-relaxed mb-8">
+            <p className="hero-body max-w-lg text-sm text-[#8493a1] leading-relaxed mb-8">
               Raytech Signal menyatukan struktur harga objektif, kalkulasi indikator matematis, dan kecerdasan buatan dalam satu workspace terfokus untuk saham IDX.
             </p>
           </div>
@@ -305,7 +307,7 @@ export function SignalLanding() {
           ================================================== */}
       <section
         ref={featuresRef}
-        className={`features shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`features shell scroll-mt-24 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           featuresInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
         }`}
         id="features"
@@ -365,7 +367,7 @@ export function SignalLanding() {
           ================================================== */}
       <section
         ref={previewRef}
-        className={`dashboard-section shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`dashboard-section shell scroll-mt-24 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           previewInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
         }`}
         id="preview"
@@ -380,7 +382,7 @@ export function SignalLanding() {
             <em className="text-[#8896a2]">Full context.</em>
           </h2>
           <p className="hero-body max-w-2xl text-sm text-[#8c9ca9] mt-4 leading-relaxed">
-            Price action, technical structure, broker activity, foreign flow, and AI analysis—without switching between multiple tools.
+            Price action, technical structure, broker activity, foreign flow, and AI analysis — without switching between multiple tools.
           </p>
         </div>
 
@@ -536,7 +538,7 @@ export function SignalLanding() {
           ================================================== */}
       <section
         ref={aiRef}
-        className={`ai-section shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`ai-section shell scroll-mt-24 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           aiInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
         }`}
         id="ai"
@@ -553,7 +555,7 @@ export function SignalLanding() {
           </h2>
 
           <p className="hero-body max-w-lg text-sm text-[#8c9ca9] mt-6 leading-relaxed">
-            Raytech Signal AI memahami saham yang sedang Anda analisis dan menggunakan data Raytech Signal sebagai konteks—mulai dari teknikal, broker flow, foreign flow, hingga level penting.
+            Raytech Signal AI memahami saham yang sedang Anda analisis dan menggunakan data Raytech Signal sebagai konteks — mulai dari teknikal, broker flow, foreign flow, hingga level penting.
           </p>
 
           <div className="flex items-center gap-2 mt-6 font-mono text-[11px]">
@@ -643,7 +645,7 @@ export function SignalLanding() {
           ================================================== */}
       <section
         ref={alertsRef}
-        className={`why shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`why shell scroll-mt-24 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           alertsInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
         }`}
         id="alerts"
@@ -812,7 +814,7 @@ export function SignalLanding() {
           ================================================== */}
       <section
         ref={ctaRef}
-        className={`final-cta shell transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`final-cta shell scroll-mt-24 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           ctaInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
         }`}
         id="launch"
