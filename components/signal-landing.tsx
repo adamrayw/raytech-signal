@@ -676,10 +676,19 @@ export function SignalLanding() {
           <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
             <h3 className="m-0 text-sm font-medium text-[#f0f6fc]">Sumber data</h3>
             <p className="mt-3 mb-0 text-[11px] leading-relaxed text-[#82919e]">
-              Aplikasi mengambil harga, volume, nilai transaksi, dan aliran dana asing dari Raytech Signal API. API mengirim <code>source_date</code> dan <code>served_ts</code> untuk menunjukkan waktu sumber dan waktu respons.
+              Raytech Signal API mengambil data pasar hulu dari{' '}
+              <a
+                href="https://stock.arjum.com/api-docs"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[var(--cyan)] hover:underline"
+              >
+                IDX Edge PRO
+              </a>
+              . Harga terkini berasal dari agregat transaksi harian. Respons menyertakan <code>data_ts</code>, <code>served_ts</code>, dan <code>quote_age_ms</code> untuk menunjukkan waktu transaksi, waktu respons, serta umur quote.
             </p>
-            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-amber-300/80">
-              TODO: dokumentasikan nama penyedia data hulu dan status keterlambatan setelah backend Signal tersedia untuk diverifikasi.
+            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-[#6f8291]">
+              Data tidak memakai keterlambatan tetap. Jika suatu saham belum diperdagangkan hari itu, API dapat mengembalikan harga penutupan terakhir dengan <code>source_date</code> dan <code>data_ts</code> kosong.
             </p>
           </article>
           <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
@@ -691,10 +700,10 @@ export function SignalLanding() {
           <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
             <h3 className="m-0 text-sm font-medium text-[#f0f6fc]">Indikator</h3>
             <p className="mt-3 mb-0 text-[11px] leading-relaxed text-[#82919e]">
-              EMA 20 dan EMA 50 dihitung dari harga penutupan dengan SMA sebagai nilai awal, lalu faktor penghalusan 2/(periode+1). API menyediakan RSI 14 serta level support dan resistance.
+              RSI 14, EMA 20, EMA 50, support, dan resistance bersumber dari mesin analisis teknikal IDX Edge PRO melalui endpoint analisis saham. Raytech menampilkan nilai yang diterima dari API tersebut.
             </p>
-            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-amber-300/80">
-              TODO: dokumentasikan rumus RSI 14 dan metode support/resistance setelah implementasi backend dapat diperiksa.
+            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-[#6f8291]">
+              Dokumentasi publik penyedia belum memublikasikan rumus RSI 14 maupun algoritme penentuan support dan resistance. Karena itu, Raytech tidak mengklaim metode perhitungan yang belum dapat diverifikasi.
             </p>
           </article>
         </div>
