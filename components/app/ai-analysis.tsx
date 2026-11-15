@@ -218,6 +218,9 @@ export function AIAnalysis({
           </span>
         )}
       </div>
+      <p className="mt-2 mb-0 font-mono text-[10px] text-[#637380]">
+        Label struktur dan aliran dana adalah konteks analisis, bukan rekomendasi investasi.
+      </p>
 
       <div className="mt-5 space-y-4">
         {/* Ringkasan (Primary narrative) */}

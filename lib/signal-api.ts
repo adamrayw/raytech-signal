@@ -1157,40 +1157,31 @@ export function formatStockPercent(percent: number | undefined | null): string {
   return `${formatted}%`
 }
 
-export function formatLargeVolume(vol: number | undefined | null): string {
-  if (!vol || isNaN(vol)) return '0'
-  const abs = Math.abs(vol)
+export function formatLargeNumber(val: number | undefined | null): string {
+  if (!val || isNaN(val)) return '0'
+  const abs = Math.abs(val)
+  if (abs >= 1_000_000_000_000) {
+    return `${formatStockDecimal(val / 1_000_000_000_000, 2)} Triliun`
+  }
   if (abs >= 1_000_000_000) {
-    const val = vol / 1_000_000_000
-    return `${formatStockDecimal(val, 2)} M`
+    return `${formatStockDecimal(val / 1_000_000_000, 2)} Miliar`
   }
   if (abs >= 1_000_000) {
-    const val = vol / 1_000_000
-    return `${formatStockDecimal(val, 2)} jt`
+    return `${formatStockDecimal(val / 1_000_000, 2)} Juta`
   }
   if (abs >= 1_000) {
-    const val = vol / 1_000
-    return `${formatStockDecimal(val, 1)} rb`
+    return `${formatStockDecimal(val / 1_000, 1)} Ribu`
   }
-  return formatStockPrice(vol)
+  return formatStockPrice(val)
+}
+
+export function formatLargeVolume(vol: number | undefined | null): string {
+  return formatLargeNumber(vol)
 }
 
 export function formatTransactionValue(val: number | undefined | null): string {
   if (!val || isNaN(val)) return 'Rp0'
-  const abs = Math.abs(val)
-  if (abs >= 1_000_000_000_000) {
-    const t = val / 1_000_000_000_000
-    return `Rp${formatStockDecimal(t, 2)} T`
-  }
-  if (abs >= 1_000_000_000) {
-    const m = val / 1_000_000_000
-    return `Rp${formatStockDecimal(m, 2)} M`
-  }
-  if (abs >= 1_000_000) {
-    const jt = val / 1_000_000
-    return `Rp${formatStockDecimal(jt, 2)} jt`
-  }
-  return `Rp${formatStockPrice(val)}`
+  return `Rp${formatLargeNumber(val)}`
 }
 
 export function formatNetForeign(netForeign: number | undefined | null): {
@@ -1635,17 +1626,7 @@ export async function getStockBrokerAccumulationApi(
 // Indonesian Locale formatters for Bandarmologi
 export function formatBrokerRupiah(val: number | undefined | null, withSign = false): string {
   if (val === undefined || val === null || isNaN(val)) return 'Rp0'
-  const abs = Math.abs(val)
-  let formatted = 'Rp0'
-  if (abs >= 1_000_000_000_000) {
-    formatted = `Rp${formatStockDecimal(abs / 1_000_000_000_000, 2)} T`
-  } else if (abs >= 1_000_000_000) {
-    formatted = `Rp${formatStockDecimal(abs / 1_000_000_000, 2)} M`
-  } else if (abs >= 1_000_000) {
-    formatted = `Rp${formatStockDecimal(abs / 1_000_000, 2)} jt`
-  } else {
-    formatted = `Rp${formatStockPrice(abs)}`
-  }
+  const formatted = `Rp${formatLargeNumber(Math.abs(val))}`
 
   if (val > 0 && withSign) return `+${formatted}`
   if (val < 0) return `-${formatted}`

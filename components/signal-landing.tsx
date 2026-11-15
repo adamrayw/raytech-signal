@@ -12,6 +12,13 @@ import {
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { LivePriceMarquee } from '@/components/live-price-marquee'
+import {
+  LANDING_SAMPLE,
+  formatSamplePercent,
+  formatSamplePrice,
+  formatSampleQuantity,
+  formatSampleRupiah,
+} from '@/lib/landing-sample-data'
 
 /**
  * Lightweight, single-fire IntersectionObserver hook for subtle scroll reveals.
@@ -56,16 +63,19 @@ function SignalNavbar() {
       </Link>
       <nav className={open ? 'nav-links is-open' : 'nav-links'}>
         <a href="#features" onClick={() => setOpen(false)}>
-          Features
+          Fitur
         </a>
         <a href="#preview" onClick={() => setOpen(false)}>
-          Preview
+          Contoh
         </a>
         <a href="#ai" onClick={() => setOpen(false)}>
           Signal AI
         </a>
+        <a href="#methodology" onClick={() => setOpen(false)}>
+          Metodologi
+        </a>
         <a href="#alerts" onClick={() => setOpen(false)}>
-          Alerts
+          Alert
         </a>
       </nav>
       <div className="nav-actions">
@@ -98,26 +108,29 @@ function SignalNavbar() {
 }
 
 function HeroMarketCard() {
+  const { stock } = LANDING_SAMPLE
+
   return (
     <div className="market-preview panel-grid font-mono">
       {/* Topline status */}
       <div className="preview-topline">
         <span className="flex items-center gap-1.5 text-[#5e6a74]">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          MARKET INTELLIGENCE // BBCA
+          CONTOH TAMPILAN // {stock.symbol}
         </span>
-        <span className="text-[#64727d]">IDX · 1D CONTEXT</span>
+        <span className="text-[#64727d]">{LANDING_SAMPLE.freshnessLabel}</span>
       </div>
 
       {/* Quote Head */}
       <div className="quote-head">
         <div>
-          <span className="symbol text-[#f0f6fc]">BBCA</span>
-          <span className="company text-[#7f8f9e]">Bank Central Asia Tbk.</span>
+          <span className="symbol text-[#f0f6fc]">{stock.symbol}</span>
+          <span className="company text-[#7f8f9e]">{stock.name}</span>
         </div>
         <div className="price">
-          <strong className="text-[#ffffff]">5.175</strong>
-          <span className="text-[var(--cyan)] font-mono text-sm">+0,98%</span>
+          <strong className="text-[#ffffff]">{formatSamplePrice(stock.price)}</strong>
+          <span className="text-[var(--cyan)] font-mono text-sm">
+            {formatSamplePercent(stock.changePercent)}
+          </span>
         </div>
       </div>
 
@@ -144,18 +157,19 @@ function HeroMarketCard() {
         <div>
           <span className="text-[9px] text-[#5d6973] block">TREND</span>
           <b className="text-[var(--cyan)] font-normal">BULLISH</b>
+                    <small className="block text-[8px] leading-tight text-[#697987]">Bukan rekomendasi investasi</small>
         </div>
         <div>
           <span className="text-[9px] text-[#5d6973] block">RSI 14</span>
-          <b className="text-[#d7e2ec] font-normal">61.5</b>
+          <b className="text-[#d7e2ec] font-normal">{stock.rsi14}</b>
         </div>
         <div>
           <span className="text-[9px] text-[#5d6973] block">SUPPORT</span>
-          <b className="text-[#d7e2ec] font-normal">5.050</b>
+          <b className="text-[#d7e2ec] font-normal">{formatSamplePrice(stock.support)}</b>
         </div>
         <div>
           <span className="text-[9px] text-[#5d6973] block">RESISTANCE</span>
-          <b className="text-[#d7e2ec] font-normal">5.250</b>
+          <b className="text-[#d7e2ec] font-normal">{formatSamplePrice(stock.resistance)}</b>
         </div>
       </div>
 
@@ -166,7 +180,8 @@ function HeroMarketCard() {
             Broker Accumulation
           </span>
           <div className="text-[#cad5e0] mt-0.5">
-            Top Buyer: <span className="text-[var(--cyan)]">KZ</span> (Rp42,8 M) @ 5.120
+            Top Buyer: <span className="text-[var(--cyan)]">{stock.topBuyer.code}</span>{' '}
+                        ({formatSampleRupiah(stock.topBuyer.netValue)}) @ {formatSamplePrice(stock.topBuyer.averagePrice)}
           </div>
         </div>
         <div className="bg-[#0b0f14] p-2 border border-white/5 transition-colors hover:border-[#354350]">
@@ -174,7 +189,7 @@ function HeroMarketCard() {
             Foreign Flow
           </span>
           <div className="text-emerald-400 mt-0.5 font-medium">
-            Net Buy Asing +Rp68,4 M
+            Net Buy Asing {formatSampleRupiah(stock.netForeign)}
           </div>
         </div>
       </div>
@@ -186,7 +201,7 @@ function HeroMarketCard() {
           RAYTECH SIGNAL AI
         </span>
         <p className="text-[#9cb0be] text-xs leading-relaxed mt-1 mb-0">
-          Momentum teknikal dan akumulasi broker KZ saling mengonfirmasi di atas support 5.050. Risiko terbatas selama harga bertahan di atas EMA 20.
+          Harga contoh berada di atas EMA 20 dan EMA 50, dengan RSI 14 sebesar {stock.rsi14}. Level support contoh berada di {formatSamplePrice(stock.support)} dan resistance di {formatSamplePrice(stock.resistance)}.
         </p>
       </div>
     </div>
@@ -194,6 +209,14 @@ function HeroMarketCard() {
 }
 
 export function SignalLanding() {
+  const { stock } = LANDING_SAMPLE
+  const watchlistNames: Record<string, string> = {
+    BBCA: 'Bank Central Asia',
+    BMRI: 'Bank Mandiri',
+    TLKM: 'Telkom Indonesia',
+    ASII: 'Astra International',
+  }
+
   // Intersection observers for single-trigger scroll reveals
   const [featuresRef, featuresInView] = useInView()
   const [previewRef, previewInView] = useInView()
@@ -291,7 +314,7 @@ export function SignalLanding() {
             </div>
 
             <small className="hero-note text-[#58636d] font-mono text-[11px] mt-6 block">
-              Fokus pada ekuitas Bursa Efek Indonesia (IDX).
+              Gratis selama beta. Analisis dapat dibuka tanpa akun. Akun Google diperlukan untuk menyimpan watchlist dan alert.
             </small>
           </div>
         </div>
@@ -314,13 +337,13 @@ export function SignalLanding() {
       >
         <div className="section-heading mb-12">
           <SectionLabel>
-            CORE CAPABILITIES <span>02</span>
+            KAPABILITAS UTAMA <span>01</span>
           </SectionLabel>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
-              Everything you need
+              Semua konteks yang dibutuhkan
               <br />
-              <em className="text-[#8896a2]">to read the market.</em>
+              <em className="text-[#8896a2]">untuk membaca pasar.</em>
             </h2>
             <p className="max-w-xs text-xs text-[#7d8d9c] font-mono leading-relaxed">
               Enam fondasi analitik untuk memahami konteks pergerakan saham IDX secara komprehensif.
@@ -374,15 +397,15 @@ export function SignalLanding() {
       >
         <div className="section-heading mb-10">
           <SectionLabel>
-            ANALYSIS WORKSPACE <span>03</span>
+            RUANG KERJA ANALISIS <span>02</span>
           </SectionLabel>
           <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
-            One stock.
+            Satu saham.
             <br />
-            <em className="text-[#8896a2]">Full context.</em>
+            <em className="text-[#8896a2]">Konteks lengkap.</em>
           </h2>
           <p className="hero-body max-w-2xl text-sm text-[#8c9ca9] mt-4 leading-relaxed">
-            Price action, technical structure, broker activity, foreign flow, and AI analysis — without switching between multiple tools.
+            Pergerakan harga, struktur teknikal, aktivitas broker, aliran dana asing, dan analisis AI dalam satu ruang kerja.
           </p>
         </div>
 
@@ -392,10 +415,10 @@ export function SignalLanding() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
             <div className="flex items-center gap-3">
               <span className="text-xl sm:text-2xl font-bold text-[#ffffff] tracking-wider">
-                BBCA
+                {stock.symbol}
               </span>
               <span className="text-xs text-[#7d8e9e] font-sans">
-                Bank Central Asia Tbk.
+                {stock.name}
               </span>
               <span className="border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-[#697a88]">
                 IDX
@@ -403,10 +426,10 @@ export function SignalLanding() {
             </div>
 
             <div className="flex items-center gap-2 text-xs">
-              <span className="font-bold text-base text-[#ffffff]">Rp5.175</span>
-              <span className="text-[var(--cyan)] text-xs">+0,98%</span>
+              <span className="font-bold text-base text-[#ffffff]">Rp{formatSamplePrice(stock.price)}</span>
+              <span className="text-[var(--cyan)] text-xs">{formatSamplePercent(stock.changePercent)}</span>
               <span className="text-[10px] text-[#5b6a77] ml-2 hidden sm:inline">
-                Vol: 1,24 M
+                Vol: {formatSampleQuantity(stock.volume)}
               </span>
             </div>
           </div>
@@ -447,9 +470,9 @@ export function SignalLanding() {
                 </svg>
 
                 <div className="flex justify-between text-[9px] text-[#556472] mt-2 pt-2 border-t border-white/5">
-                  <span>SUPPORT: 5.050</span>
-                  <span className="text-[var(--cyan)]">HARGA AKTIF: 5.175</span>
-                  <span>RESISTANCE: 5.250</span>
+                  <span>SUPPORT: {formatSamplePrice(stock.support)}</span>
+                  <span className="text-[var(--cyan)]">HARGA CONTOH: {formatSamplePrice(stock.price)}</span>
+                  <span>RESISTANCE: {formatSamplePrice(stock.resistance)}</span>
                 </div>
               </div>
 
@@ -461,15 +484,15 @@ export function SignalLanding() {
                 </div>
                 <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
                   <span className="text-[9px] text-[#556472] block">RSI 14</span>
-                  <b className="text-[#e2ecf5] font-normal text-xs">61.5 (Neutral-High)</b>
+                  <b className="text-[#e2ecf5] font-normal text-xs">{stock.rsi14} (Netral-Tinggi)</b>
                 </div>
                 <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
                   <span className="text-[9px] text-[#556472] block">EMA 20</span>
-                  <b className="text-[#e2ecf5] font-normal text-xs">5.050</b>
+                  <b className="text-[#e2ecf5] font-normal text-xs">{formatSamplePrice(stock.ema20)}</b>
                 </div>
                 <div className="border border-white/5 bg-[#0a0e13] p-2.5 transition-colors hover:border-[#354350]">
-                  <span className="text-[9px] text-[#556472] block">RISK BIAS</span>
-                  <b className="text-emerald-400 font-normal text-xs">Low-Medium</b>
+                  <span className="text-[9px] text-[#556472] block">EMA 50</span>
+                  <b className="text-[#e2ecf5] font-normal text-xs">{formatSamplePrice(stock.ema50)}</b>
                 </div>
               </div>
             </div>
@@ -485,18 +508,14 @@ export function SignalLanding() {
                   <span>Top Accumulation</span>
                 </div>
                 <div className="space-y-1.5 mt-2.5 text-[11px]">
-                  <div className="flex justify-between text-[#cad6e2]">
-                    <span>1. KZ (CLSA Sekuritas)</span>
-                    <span className="text-emerald-400">+Rp42,8 M @ 5.120</span>
-                  </div>
-                  <div className="flex justify-between text-[#cad6e2]">
-                    <span>2. CC (Mandiri Sekuritas)</span>
-                    <span className="text-emerald-400">+Rp24,1 M @ 5.135</span>
-                  </div>
-                  <div className="flex justify-between text-[#cad6e2]">
-                    <span>3. YU (CGS International)</span>
-                    <span className="text-emerald-400">+Rp18,5 M @ 5.110</span>
-                  </div>
+                  {stock.brokers.map((broker, index) => (
+                    <div className="flex justify-between text-[#cad6e2]" key={broker.code}>
+                      <span>{index + 1}. {broker.code} ({broker.name})</span>
+                      <span className="text-emerald-400">
+                        {formatSampleRupiah(broker.netValue)} @ {formatSamplePrice(broker.averagePrice)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -510,8 +529,9 @@ export function SignalLanding() {
                 </div>
                 <div className="flex justify-between items-center pt-2 text-xs">
                   <span className="text-[#8494a2]">Akumulasi Asing:</span>
-                  <span className="text-[#ffffff] font-bold">+Rp68,4 Miliar</span>
+                  <span className="text-[#ffffff] font-bold">{formatSampleRupiah(stock.netForeign)}</span>
                 </div>
+                <p className="mt-2 mb-0 text-[9px] text-[#697987]">Aliran dana, bukan rekomendasi investasi.</p>
               </div>
 
               {/* Quick AI & Alert Actions Bar */}
@@ -545,17 +565,17 @@ export function SignalLanding() {
       >
         <div className="ai-copy">
           <SectionLabel>
-            CONTEXTUAL INTELLIGENCE <span>04</span>
+            ANALISIS KONTEKSTUAL <span>03</span>
           </SectionLabel>
 
           <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
-            Ask the market,
+            Tanyakan kondisi pasar,
             <br />
-            <em>in context.</em>
+            <em>dengan konteks datanya.</em>
           </h2>
 
           <p className="hero-body max-w-lg text-sm text-[#8c9ca9] mt-6 leading-relaxed">
-            Raytech Signal AI memahami saham yang sedang Anda analisis dan menggunakan data Raytech Signal sebagai konteks — mulai dari teknikal, broker flow, foreign flow, hingga level penting.
+            Raytech Signal AI menggunakan data saham yang sedang Anda analisis sebagai konteks, termasuk teknikal, broker flow, foreign flow, dan level penting.
           </p>
 
           <div className="flex items-center gap-2 mt-6 font-mono text-[11px]">
@@ -605,10 +625,10 @@ export function SignalLanding() {
                   ANALISIS BROKER FLOW
                 </span>
                 <p className="font-sans text-[#cbd8e4] m-0">
-                  Berdasarkan broker flow terbaru, akumulasi net buy terbesar tercatat melalui{' '}
-                  <strong className="text-[#ffffff] font-mono">KZ</strong> sebesar{' '}
-                  <strong className="text-[var(--cyan)] font-mono">Rp42,8 M</strong> dengan harga rata-rata beli di{' '}
-                  <strong className="text-[#ffffff] font-mono">Rp5.120</strong>, didukung aliran beli konsisten dalam 3 sesi perdagangan terakhir.
+                  Pada data contoh yang ditampilkan, akumulasi net buy terbesar tercatat melalui{' '}
+                  <strong className="text-[#ffffff] font-mono">{stock.topBuyer.code}</strong> sebesar{' '}
+                  <strong className="text-[var(--cyan)] font-mono">{formatSampleRupiah(stock.topBuyer.netValue)}</strong> dengan harga rata-rata beli di{' '}
+                  <strong className="text-[#ffffff] font-mono">Rp{formatSamplePrice(stock.topBuyer.averagePrice)}</strong>.
                 </p>
               </div>
             </div>
@@ -627,16 +647,56 @@ export function SignalLanding() {
                   KONFIRMASI STRUKTUR
                 </span>
                 <p className="font-sans text-[#cbd8e4] m-0">
-                  Ya. Akumulasi net buy KZ dan CC sejalan dengan struktur teknikal di mana harga bertahan di atas EMA 20 (Rp5.050) dan momentum RSI 61.5 yang mengarah konstruktif menuju resistance Rp5.250.
+                  Pada contoh ini, harga Rp{formatSamplePrice(stock.price)} berada di atas EMA 20 (Rp{formatSamplePrice(stock.ema20)}) dan EMA 50 (Rp{formatSamplePrice(stock.ema50)}). RSI 14 berada di {stock.rsi14}, dengan resistance contoh di Rp{formatSamplePrice(stock.resistance)}.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="mt-4 pt-3 border-t border-[var(--line)] text-[10px] text-[#556472] flex items-center justify-between">
-            <span>DATA TERIKAT WAKTU NYATA</span>
-            <span>NO HALLUCINATED PRICES</span>
+            <span>CONTOH STATIS, BUKAN DATA WAKTU NYATA</span>
+            <span>ANGKA SESUAI SNAPSHOT DI HALAMAN INI</span>
           </div>
+        </div>
+      </section>
+
+      <section className="methodology shell scroll-mt-24" id="methodology">
+        <div className="section-heading mb-10">
+          <SectionLabel>
+            SUMBER DATA &amp; METODOLOGI <span>04</span>
+          </SectionLabel>
+          <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
+            Ketahui asal angka
+            <br />
+            <em className="text-[#8896a2]">sebelum membaca sinyal.</em>
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 border-t border-l border-[var(--line)] font-mono">
+          <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
+            <h3 className="m-0 text-sm font-medium text-[#f0f6fc]">Sumber data</h3>
+            <p className="mt-3 mb-0 text-[11px] leading-relaxed text-[#82919e]">
+              Aplikasi mengambil harga, volume, nilai transaksi, dan aliran dana asing dari Raytech Signal API. API mengirim <code>source_date</code> dan <code>served_ts</code> untuk menunjukkan waktu sumber dan waktu respons.
+            </p>
+            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-amber-300/80">
+              TODO: dokumentasikan nama penyedia data hulu dan status keterlambatan setelah backend Signal tersedia untuk diverifikasi.
+            </p>
+          </article>
+          <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
+            <h3 className="m-0 text-sm font-medium text-[#f0f6fc]">Pembaruan</h3>
+            <p className="mt-3 mb-0 text-[11px] leading-relaxed text-[#82919e]">
+              Frontend menyimpan respons API selama 30 detik untuk mencegah permintaan berulang. Waktu yang tampil pada halaman analisis berasal dari respons API, bukan jam perangkat pengguna.
+            </p>
+          </article>
+          <article className="border-r border-b border-[var(--line)] p-5 sm:p-6">
+            <h3 className="m-0 text-sm font-medium text-[#f0f6fc]">Indikator</h3>
+            <p className="mt-3 mb-0 text-[11px] leading-relaxed text-[#82919e]">
+              EMA 20 dan EMA 50 dihitung dari harga penutupan dengan SMA sebagai nilai awal, lalu faktor penghalusan 2/(periode+1). API menyediakan RSI 14 serta level support dan resistance.
+            </p>
+            <p className="mt-3 mb-0 text-[10px] leading-relaxed text-amber-300/80">
+              TODO: dokumentasikan rumus RSI 14 dan metode support/resistance setelah implementasi backend dapat diperiksa.
+            </p>
+          </article>
         </div>
       </section>
 
@@ -652,10 +712,10 @@ export function SignalLanding() {
       >
         <div className="mb-10">
           <SectionLabel>
-            MONITORING SYSTEM <span>05</span>
+            WATCHLIST DAN ALERT <span>05</span>
           </SectionLabel>
           <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
-            Monitor what matters.
+            Pantau saham yang penting bagi Anda.
           </h2>
           <p className="hero-body max-w-xl text-sm text-[#8c9ca9] mt-3 leading-relaxed">
             Pantau saham pilihan Anda dan terima notifikasi otomatis saat indikator atau harga mencapai level kritis.
@@ -676,17 +736,21 @@ export function SignalLanding() {
                 Pantau Saham Favorit
               </h3>
               <p className="text-xs text-[#8494a2] leading-relaxed mb-5">
-                Simpan saham yang Anda pantau dan akses analisisnya lebih cepat.
+                Simpan saham yang Anda pantau dan akses analisisnya lebih cepat. Fitur ini memerlukan akun Google.
               </p>
 
               {/* Watchlist items table mock */}
               <div className="space-y-2 font-mono text-xs">
-                {[
-                  { sym: 'BBCA', name: 'Bank Central Asia', price: '5.175', chg: '+0,98%', pos: true },
-                  { sym: 'BMRI', name: 'Bank Mandiri', price: '5.150', chg: '+0,49%', pos: true },
-                  { sym: 'TLKM', name: 'Telkom Indonesia', price: '2.840', chg: '-0,70%', pos: false },
-                  { sym: 'ASII', name: 'Astra International', price: '4.980', chg: '+1,22%', pos: true },
-                ].map((s) => (
+                {LANDING_SAMPLE.tickers
+                  .filter((ticker) => watchlistNames[ticker.symbol])
+                  .map((ticker) => ({
+                    sym: ticker.symbol,
+                    name: watchlistNames[ticker.symbol],
+                    price: formatSamplePrice(ticker.price),
+                    chg: formatSamplePercent(ticker.changePercent),
+                    pos: ticker.changePercent >= 0,
+                  }))
+                  .map((s) => (
                   <div
                     key={s.sym}
                     className="flex items-center justify-between p-2.5 border border-white/5 bg-[#0e1319] hover:border-[#354350] transition-colors"
@@ -726,13 +790,13 @@ export function SignalLanding() {
                 <span className="text-[var(--cyan)] font-semibold tracking-wider uppercase">
                   SMART ALERTS
                 </span>
-                <span>IN-APP NOTIFICATIONS</span>
+                <span>NOTIFIKASI DALAM APLIKASI</span>
               </div>
               <h3 className="text-lg font-normal text-[#f0f6fc] mt-4 mb-2 font-mono">
                 Notifikasi Kondisi Terpenuhi
               </h3>
               <p className="text-xs text-[#8494a2] leading-relaxed mb-5">
-                Dapatkan notifikasi ketika harga, RSI, support, atau resistance memenuhi kondisi yang Anda tentukan.
+                Dapatkan notifikasi dalam aplikasi ketika harga, RSI, support, atau resistance memenuhi kondisi yang Anda tentukan. Pembuatan alert memerlukan akun Google.
               </p>
 
               {/* Toast style alert visual with reveal transition */}
@@ -761,7 +825,7 @@ export function SignalLanding() {
                     Harga menembus target
                   </div>
                   <div className="font-mono text-xs text-[var(--cyan)] font-semibold mt-2">
-                    Rp5.175 &gt; Rp5.000
+                    Rp{formatSamplePrice(stock.price)} &gt; Rp5.000
                   </div>
                 </div>
 
@@ -821,12 +885,12 @@ export function SignalLanding() {
       >
         <SectionLabel>RAYTECH / SIGNAL</SectionLabel>
         <h2 className="text-3xl md:text-5xl font-normal text-[#eafcff] tracking-tight">
-          See the market
+          Baca kondisi pasar
           <br />
-          <em>with more context.</em>
+          <em>dengan konteks yang lebih lengkap.</em>
         </h2>
         <p className="hero-body max-w-xl mx-auto text-sm text-[#8c9ca9] mt-5 mb-8 leading-relaxed">
-          Structured market data, technical analysis, broker activity, alerts, and contextual AI in one workspace.
+          Data pasar terstruktur, analisis teknikal, aktivitas broker, alert, dan AI kontekstual dalam satu ruang kerja. Gratis selama beta.
         </p>
 
         <div className="flex justify-center items-center gap-5">
@@ -864,8 +928,9 @@ export function SignalLanding() {
         </div>
 
         <div className="footer-links font-mono text-xs">
-          <a href="#features">Features</a>
-          <a href="#preview">Preview</a>
+          <a href="#features">Fitur</a>
+          <a href="#preview">Contoh tampilan</a>
+          <a href="#methodology">Sumber data &amp; metodologi</a>
           <a href="#ai">Signal AI</a>
           <a href="#alerts">Watchlist &amp; Alerts</a>
           <a href="https://raytech.cloud/terms" target="_blank" rel="noreferrer">
@@ -915,7 +980,7 @@ export function SignalLanding() {
           <div className="flex flex-wrap items-center gap-2">
             <span>&copy; 2026 Raytech.</span>
             <span>&bull;</span>
-            <span>Informational use only. Not financial advice.</span>
+            <span>Untuk informasi. Bukan rekomendasi investasi.</span>
           </div>
         </div>
       </footer>

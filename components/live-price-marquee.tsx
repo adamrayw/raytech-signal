@@ -1,97 +1,104 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { getStockDetailApi, formatStockPrice } from '@/lib/signal-api'
+import { useEffect, useState } from 'react'
+import {
+  getMarketQuotesApi,
+  type MarketQuoteItem,
+  type MarketQuotesResponse,
+} from '@/lib/signal-api'
+import { formatSamplePercent, formatSamplePrice } from '@/lib/landing-sample-data'
 
-export type TickerItem = {
-  symbol: string
-  price: string
-  change: string
-  positive: boolean
+const TICKER_SYMBOLS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'BBNI', 'ICBP', 'UNVR']
+const REFRESH_INTERVAL_MS = 30_000
+
+function formatUpdatedAt(data: MarketQuotesResponse): string {
+  const timestamps = Object.values(data.stocks)
+    .map((quote) => Date.parse(quote.data_ts))
+    .filter(Number.isFinite)
+
+  if (timestamps.length === 0) return data.market.label
+
+  return `Diperbarui ${new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(Math.max(...timestamps)))} WIB`
 }
-
-export const trackedSymbols = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'BBNI', 'GOTO', 'UNVR']
-
-export const initialIdxPrices: TickerItem[] = [
-  { symbol: 'BBCA', price: '5.950', change: '0,00%', positive: true },
-  { symbol: 'BBRI', price: '3.080', change: '-0,96%', positive: false },
-  { symbol: 'BMRI', price: '5.150', change: '+0,49%', positive: true },
-  { symbol: 'TLKM', price: '2.840', change: '-0,70%', positive: false },
-  { symbol: 'ASII', price: '4.980', change: '+1,22%', positive: true },
-  { symbol: 'BBNI', price: '4.320', change: '+0,23%', positive: true },
-  { symbol: 'GOTO', price: '68', change: '+1,49%', positive: true },
-  { symbol: 'UNVR', price: '1.595', change: '+0,63%', positive: true },
-]
 
 interface LivePriceMarqueeProps {
   className?: string
 }
 
 export function LivePriceMarquee({ className = '' }: LivePriceMarqueeProps) {
-  const [items, setItems] = useState<TickerItem[]>(initialIdxPrices)
+  const [quotes, setQuotes] = useState<MarketQuoteItem[]>([])
+  const [freshness, setFreshness] = useState('Memuat harga pasar')
+  const [error, setError] = useState(false)
 
   useEffect(() => {
-    let isMounted = true
+    let active = true
 
-    async function loadIdxPrices() {
+    const loadQuotes = async () => {
       try {
-        const results = await Promise.allSettled(
-          trackedSymbols.map((sym) => getStockDetailApi(sym))
-        )
-        if (!isMounted) return
+        const data = await getMarketQuotesApi(TICKER_SYMBOLS)
+        if (!active) return
 
-        setItems((current) =>
-          current.map((item) => {
-            const match = results.find(
-              (r) => r.status === 'fulfilled' && r.value.symbol === item.symbol
-            )
-            if (!match || match.status !== 'fulfilled') return item
-            const d = match.value
-            const changePercent = d.change_percent ?? 0
-            const sign = changePercent > 0 ? '+' : ''
-            const changeFormatted = `${sign}${changePercent.toFixed(2).replace('.', ',')}%`
-            return {
-              symbol: d.symbol,
-              price: formatStockPrice(d.price),
-              change: changeFormatted,
-              positive: changePercent >= 0,
-            }
-          })
-        )
-      } catch (err) {
-        console.warn('Gagal memuat harga ticker IDX:', err)
+        const nextQuotes = TICKER_SYMBOLS
+          .map((symbol) => data.stocks[symbol])
+          .filter((quote): quote is MarketQuoteItem => Boolean(quote))
+
+        setQuotes(nextQuotes)
+        setFreshness(formatUpdatedAt(data))
+        setError(nextQuotes.length === 0)
+      } catch {
+        if (!active) return
+        setError(true)
+        setFreshness('Harga pasar tidak tersedia')
       }
     }
 
-    loadIdxPrices()
+    void loadQuotes()
+    const interval = window.setInterval(loadQuotes, REFRESH_INTERVAL_MS)
+
     return () => {
-      isMounted = false
+      active = false
+      window.clearInterval(interval)
     }
   }, [])
 
-  const repeated = [...items, ...items]
+  const repeated = [...quotes, ...quotes]
 
   return (
-    <section className={`live-marquee ${className}`} aria-label="Live IDX stock prices">
-      <div className="live-label shrink-0">
-        <i /> LIVE / IDX
+    <section className={`live-marquee ${className}`} aria-label="Harga saham IDX terkini">
+      <div className="live-label shrink-0" title={freshness}>
+        {error ? 'DATA / IDX' : 'LIVE / IDX'}
+        <span className="ml-1 hidden text-[9px] opacity-70 sm:inline">· {freshness}</span>
       </div>
-      <div className="marquee-viewport group">
-        <div className="marquee-track group-hover:[animation-play-state:paused]">
-          {repeated.map((item, index) => (
-            <Link
-              href={`/analyze/${item.symbol}`}
-              className="ticker-item hover:opacity-80 transition-opacity"
-              key={`${item.symbol}-${index}`}
-            >
-              <b>{item.symbol}</b>
-              <span>{item.price}</span>
-              <em className={item.positive ? 'up' : 'down'}>{item.change}</em>
-            </Link>
-          ))}
-        </div>
+      <div className="marquee-viewport group" aria-live="polite">
+        {quotes.length === 0 ? (
+          <div className="ticker-item text-[#7f8f9e]">
+            {error ? 'Harga pasar sedang tidak tersedia' : 'Memuat harga pasar...'}
+          </div>
+        ) : (
+          <div className="marquee-track group-hover:[animation-play-state:paused]">
+            {repeated.map((item, index) => (
+              <Link
+                href={`/analyze/${item.code}`}
+                className="ticker-item hover:opacity-80 transition-opacity"
+                key={`${item.code}-${index}`}
+              >
+                <b>{item.code}</b>
+                <span>{formatSamplePrice(item.last_price)}</span>
+                <em className={item.change_pct >= 0 ? 'up' : 'down'}>
+                  {formatSamplePercent(item.change_pct)}
+                </em>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
+      <span className="sr-only">{freshness}</span>
     </section>
   )
 }

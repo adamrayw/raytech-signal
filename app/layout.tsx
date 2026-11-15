@@ -4,8 +4,8 @@ import './globals.css'
 import { AuthProvider } from '@/lib/auth-context'
 
 export const metadata: Metadata = {
-  title: 'Raytech Signal — Market intelligence, without the noise.',
-  description: 'AI-assisted stock and market intelligence for clearer analysis.',
+  title: 'Raytech Signal | Analisis Saham Indonesia',
+  description: 'Analisis saham IDX berbasis data pasar, indikator teknikal, aliran broker, dan konteks AI.',
   generator: 'Raytech',
   icons: {
     icon: [
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'dark',
   themeColor: '#080a0d',
-  userScalable: false,
+
 }
 
 export default function RootLayout({
@@ -38,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="id" suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
         <AuthProvider>
           {children}
