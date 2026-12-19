@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
-  Sparkles,
   X,
   Send,
   RotateCcw,
@@ -10,6 +9,7 @@ import {
   Shield,
   Layers,
   ArrowUpDown,
+  Target,
   AlertCircle,
 } from 'lucide-react'
 import {
@@ -67,6 +67,12 @@ export function StockAIChatDrawer({
   // Quick Prompts configuration
   const quickPrompts = useMemo(() => {
     return [
+      {
+        icon: Target,
+        label: 'Entry & TP',
+        prompt:
+          'Beri rencana entry bertahap, target profit, dan stop loss untuk saham ini berdasarkan data yang tersedia.',
+      },
       {
         icon: Layers,
         label: 'Akumulasi Broker',
@@ -187,7 +193,9 @@ export function StockAIChatDrawer({
           className="group flex items-center gap-2.5 px-4 py-2.5 bg-[#0d1218]/95 hover:bg-[#131a22] text-[#f0f6fc] border border-[var(--cyan)]/40 hover:border-[var(--cyan)] rounded-full shadow-[0_0_20px_rgba(56,189,248,0.18)] transition-all transform hover:scale-[1.02] cursor-pointer backdrop-blur-md"
         >
           <div className="relative">
-            <Sparkles className="w-4 h-4 text-[var(--cyan)] animate-pulse" />
+            <span className="block font-mono text-[14px] font-bold leading-none text-[var(--cyan)]">
+              R
+            </span>
             <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-emerald-400 rounded-full" />
           </div>
           <span className="font-mono text-xs font-semibold tracking-wide">
@@ -218,7 +226,7 @@ export function StockAIChatDrawer({
         <div className="flex items-center justify-between p-4 border-b border-[var(--line)] bg-[#0f141b]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-[var(--cyan)]" />
+              <span className="font-mono text-sm font-bold text-[var(--cyan)]">R</span>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -283,7 +291,7 @@ export function StockAIChatDrawer({
           {messages.length === 0 && (
             <div className="py-6 px-2 flex flex-col items-center justify-center text-center space-y-2">
               <div className="w-8 h-8 rounded-full bg-[var(--cyan)]/10 border border-[var(--cyan)]/25 flex items-center justify-center text-[var(--cyan)] mb-1">
-                <Sparkles className="w-4 h-4" />
+                <span className="font-mono text-sm font-bold">R</span>
               </div>
               <p className="font-mono text-xs text-[#dbe5ee] font-medium">
                 Apa yang ingin dianalisis dari {symbol}?
@@ -309,7 +317,7 @@ export function StockAIChatDrawer({
                 >
                   {!isUser && (
                     <div className="flex items-center gap-1.5 mb-1 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
-                      <Sparkles className="w-3 h-3" />
+                      <span className="font-mono text-[10px] font-bold leading-none">R</span>
                       RAYTECH SIGNAL AI
                     </div>
                   )}
@@ -330,7 +338,7 @@ export function StockAIChatDrawer({
             <div className="flex flex-col items-start">
               <div className="max-w-[90%] rounded-md px-3.5 py-2.5 bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]">
                 <div className="flex items-center gap-1.5 mb-1.5 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
-                  <Sparkles className="w-3 h-3" />
+                  <span className="font-mono text-[10px] font-bold leading-none">R</span>
                   RAYTECH SIGNAL AI
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-[#8c9ca9]">
