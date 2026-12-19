@@ -20,6 +20,7 @@ import {
   postStockChatApi,
   formatStockPrice,
 } from '@/lib/signal-api'
+import { ChatMarkdown } from './chat-markdown'
 
 type ChatMessage = StockChatMessage
 
@@ -177,91 +178,6 @@ export function StockAIChatDrawer({
     setIsSending(false)
   }
 
-  // Safe lightweight markdown parser for paragraphs, headings, bold, italic, and lists
-  const renderMessageContent = (content: string) => {
-    const paragraphs = content.split('\n\n')
-
-    return paragraphs.map((p, pIdx) => {
-      // Heading 3
-      if (p.startsWith('### ')) {
-        return (
-          <h4
-            key={pIdx}
-            className="font-mono text-sm font-semibold text-[var(--cyan)] mt-2 mb-1"
-          >
-            {p.replace('### ', '')}
-          </h4>
-        )
-      }
-
-      // Unordered list
-      if (p.includes('\n- ') || p.startsWith('- ')) {
-        const lines = p.split('\n')
-        return (
-          <ul key={pIdx} className="space-y-1 my-1.5 list-none pl-1">
-            {lines.map((line, lIdx) => {
-              const clean = line.replace(/^- /, '')
-              return (
-                <li
-                  key={lIdx}
-                  className="text-xs text-[#cbd7e2] leading-relaxed flex items-start gap-1.5"
-                >
-                  <span className="text-[var(--cyan)] select-none">•</span>
-                  <span>{renderFormattedInline(clean)}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )
-      }
-
-      // Ordered list
-      if (/^\d+\.\s/.test(p)) {
-        const lines = p.split('\n')
-        return (
-          <ol
-            key={pIdx}
-            className="space-y-1.5 my-1.5 pl-4 list-decimal text-xs text-[#cbd7e2]"
-          >
-            {lines.map((line, lIdx) => {
-              const clean = line.replace(/^\d+\.\s/, '')
-              return <li key={lIdx}>{renderFormattedInline(clean)}</li>
-            })}
-          </ol>
-        )
-      }
-
-      // Regular paragraph
-      return (
-        <p key={pIdx} className="text-xs text-[#cbd7e2] leading-relaxed my-1">
-          {renderFormattedInline(p)}
-        </p>
-      )
-    })
-  }
-
-  // Helper for inline **bold** and *italic*
-  const renderFormattedInline = (text: string) => {
-    const parts = text.split(/(\*\*.*?\*\*|\*.*?\*)/g)
-    return parts.map((part, idx) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={idx} className="font-semibold text-[#f0f6fc]">
-            {part.slice(2, -2)}
-          </strong>
-        )
-      }
-      if (part.startsWith('*') && part.endsWith('*')) {
-        return (
-          <em key={idx} className="text-[#8c9ca9] italic">
-            {part.slice(1, -1)}
-          </em>
-        )
-      }
-      return part
-    })
-  }
-
   return (
     <>
       {/* 1. Floating Action Trigger Button at Bottom Right */}
@@ -362,7 +278,7 @@ export function StockAIChatDrawer({
         </div>
 
         {/* Message Stream Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 font-mono">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Initial / Empty State */}
           {messages.length === 0 && (
             <div className="py-6 px-2 flex flex-col items-center justify-center text-center space-y-2">
@@ -397,7 +313,13 @@ export function StockAIChatDrawer({
                       RAYTECH SIGNAL AI
                     </div>
                   )}
-                  <div className="space-y-1">{renderMessageContent(msg.content)}</div>
+                  {isUser ? (
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed break-words">
+                      {msg.content}
+                    </p>
+                  ) : (
+                    <ChatMarkdown content={msg.content} />
+                  )}
                 </div>
               </div>
             )
