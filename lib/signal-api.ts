@@ -539,27 +539,51 @@ export interface StockChatMessage {
   content: string
 }
 
+export interface EntryPlanEntry {
+  label: string
+  price: string
+  allocation: number | null
+}
+
+export interface EntryPlan {
+  action_label?: string | null
+  action_tag?: string | null
+  risk_level?: string | null
+  buy_low?: number | null
+  buy_high?: number | null
+  targets?: number[]
+  stop_loss?: number | null
+  risk_reward?: string | null
+  summary?: string | null
+  entries?: EntryPlanEntry[]
+  narrative?: string | null
+}
+
 export interface StockChatRequest {
   message: string
   history?: StockChatMessage[]
+  mode?: 'chat' | 'entry'
 }
 
 export interface StockChatResponse {
   symbol: string
   answer: string
   ai_assisted: boolean
+  entry_plan?: EntryPlan | null
 }
 
 export async function postStockChatApi(
   symbol: string,
   message: string,
   history: StockChatMessage[] = [],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  mode?: 'chat' | 'entry'
 ): Promise<StockChatResponse> {
   const normalized = symbol.trim().toUpperCase()
   const payload: StockChatRequest = {
     message,
     ...(history.length > 0 ? { history } : {}),
+    ...(mode ? { mode } : {}),
   }
 
   try {
@@ -589,6 +613,7 @@ export async function postStockChatApi(
       symbol: data.symbol || normalized,
       answer: data.answer,
       ai_assisted: Boolean(data.ai_assisted),
+      entry_plan: data.entry_plan ?? null,
     }
   } catch (error: unknown) {
     if (error instanceof DOMException && error.name === 'AbortError') {

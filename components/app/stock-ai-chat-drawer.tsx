@@ -17,12 +17,27 @@ import {
   StockAnalysis,
   SignalAIResponse,
   StockChatMessage,
+  EntryPlan,
   postStockChatApi,
   formatStockPrice,
 } from '@/lib/signal-api'
 import { ChatMarkdown } from './chat-markdown'
+import { EntryAnalysisProgress, EntryPlanCard } from './entry-plan'
 
-type ChatMessage = StockChatMessage
+type ChatMessage = StockChatMessage & { entryPlan?: EntryPlan | null }
+
+function isEntryRequest(text: string): boolean {
+  const value = text.toLowerCase()
+
+  if (value.includes('entry')) return true
+  if (/\btp\b/.test(value) && /(target|profit)/.test(value)) return true
+  if (/(rencana|plan)\s+(beli|entry)/.test(value)) return true
+  if (/(saran|rekomendasi).*(beli|entry)/.test(value) && /(target|tp|stop)/.test(value)) {
+    return true
+  }
+
+  return false
+}
 
 interface StockAIChatDrawerProps {
   detail: StockDetail | null
@@ -39,6 +54,7 @@ export function StockAIChatDrawer({
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isSending, setIsSending] = useState(false)
+  const [entryPending, setEntryPending] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
@@ -55,6 +71,7 @@ export function StockAIChatDrawer({
     setInput('')
     setChatError(null)
     setIsSending(false)
+    setEntryPending(false)
   }, [symbol])
 
   // Abort on unmount
@@ -133,6 +150,8 @@ export function StockAIChatDrawer({
     const currentMessage = (customMessage ?? input).trim()
     if (!currentMessage || isSending) return
 
+    const entryMode = isEntryRequest(currentMessage)
+
     // History: maksimal 8 pesan percakapan SEBELUM pesan yang sedang dikirim
     const history = messages.slice(-8)
 
@@ -140,6 +159,7 @@ export function StockAIChatDrawer({
     setMessages((prev) => [...prev, { role: 'user', content: currentMessage }])
     setInput('')
     setIsSending(true)
+    setEntryPending(entryMode)
     setChatError(null)
 
     // Abort previous running request if any
@@ -148,19 +168,31 @@ export function StockAIChatDrawer({
     abortControllerRef.current = controller
 
     try {
-      const data = await postStockChatApi(
-        symbol,
-        currentMessage,
-        history,
-        controller.signal
-      )
+      const minDelay = entryMode
+        ? new Promise((resolve) => setTimeout(resolve, 3550))
+        : Promise.resolve()
 
-      if (data && typeof data.answer === 'string' && data.answer.trim()) {
+      const [data] = await Promise.all([
+        postStockChatApi(
+          symbol,
+          currentMessage,
+          history,
+          controller.signal,
+          entryMode ? 'entry' : undefined
+        ),
+        minDelay,
+      ])
+
+      const plan = data?.entry_plan ?? null
+      const answer = typeof data?.answer === 'string' ? data.answer : ''
+
+      if (data && (plan || answer.trim())) {
         setMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
-            content: data.answer,
+            content: answer,
+            entryPlan: plan,
           },
         ])
       } else {
@@ -174,6 +206,7 @@ export function StockAIChatDrawer({
       setChatError('Gagal mendapatkan respons Raytech Signal AI. Silakan coba lagi.')
     } finally {
       setIsSending(false)
+      setEntryPending(false)
     }
   }
 
@@ -182,6 +215,7 @@ export function StockAIChatDrawer({
     setMessages([])
     setChatError(null)
     setIsSending(false)
+    setEntryPending(false)
   }
 
   return (
@@ -303,6 +337,16 @@ export function StockAIChatDrawer({
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user'
 
+            if (!isUser && msg.entryPlan) {
+              return (
+                <div key={idx} className="flex w-full flex-col items-start">
+                  <div className="w-full max-w-[92%]">
+                    <EntryPlanCard plan={msg.entryPlan} symbol={symbol} />
+                  </div>
+                </div>
+              )
+            }
+
             return (
               <div
                 key={idx}
@@ -336,20 +380,26 @@ export function StockAIChatDrawer({
           {/* Temporary Assistant Loading Bubble (Matches Assistant Bubble Shape) */}
           {isSending && (
             <div className="flex flex-col items-start">
-              <div className="max-w-[90%] rounded-md px-3.5 py-2.5 bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]">
-                <div className="flex items-center gap-1.5 mb-1.5 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
-                  <span className="font-mono text-[10px] font-bold leading-none">R</span>
-                  RAYTECH SIGNAL AI
+              {entryPending ? (
+                <div className="w-full max-w-[92%]">
+                  <EntryAnalysisProgress symbol={symbol} />
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-[#8c9ca9]">
-                  <span>Menganalisis data {symbol}</span>
-                  <span className="inline-flex items-center gap-1 text-[var(--cyan)] select-none pl-0.5">
-                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:0ms]" />
-                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:150ms]" />
-                    <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:300ms]" />
-                  </span>
+              ) : (
+                <div className="max-w-[90%] rounded-md px-3.5 py-2.5 bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]">
+                  <div className="flex items-center gap-1.5 mb-1.5 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
+                    <span className="font-mono text-[10px] font-bold leading-none">R</span>
+                    RAYTECH SIGNAL AI
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-[#8c9ca9]">
+                    <span>Menganalisis data {symbol}</span>
+                    <span className="inline-flex items-center gap-1 text-[var(--cyan)] select-none pl-0.5">
+                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:0ms]" />
+                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:150ms]" />
+                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:300ms]" />
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
