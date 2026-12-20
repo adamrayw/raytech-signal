@@ -278,6 +278,7 @@ export function StockDetailView({
             detail={detail}
             analysis={analysis}
             aiData={aiData}
+            history={history}
           />
         </div>
       ) : (

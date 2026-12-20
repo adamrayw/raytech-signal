@@ -3,13 +3,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   X,
-  Send,
   RotateCcw,
-  TrendingUp,
-  Shield,
-  Layers,
-  ArrowUpDown,
+  ArrowUp,
   Target,
+  Scale,
+  Building2,
+  Globe,
   AlertCircle,
 } from 'lucide-react'
 import {
@@ -17,8 +16,10 @@ import {
   StockAnalysis,
   SignalAIResponse,
   StockChatMessage,
+  StockHistoryPoint,
   EntryPlan,
   postStockChatApi,
+  getStockBrokerSummaryApi,
   formatStockPrice,
 } from '@/lib/signal-api'
 import { ChatMarkdown } from './chat-markdown'
@@ -26,11 +27,70 @@ import { EntryAnalysisProgress, EntryPlanCard } from './entry-plan'
 
 type ChatMessage = StockChatMessage & { entryPlan?: EntryPlan | null }
 
+const STYLE = `
+@keyframes rtx-dt{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes rtx-fl{to{background-position:0 0,300% 0}}
+@keyframes rtx-up{45%{transform:translateY(-14px);opacity:0}46%{transform:translateY(14px)}100%{transform:none;opacity:1}}
+@keyframes rtx-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes rtx-in-r{from{opacity:0;transform:translate(20px,6px) scale(.95)}to{opacity:1;transform:none}}
+.rtx-live{animation:rtx-dt 1.6s infinite}
+.rtx-drawer-body{scrollbar-width:none;-ms-overflow-style:none}
+.rtx-drawer-body::-webkit-scrollbar{display:none}
+.rtx-input{border:1px solid transparent;background:linear-gradient(var(--panel-2),var(--panel-2)) padding-box,linear-gradient(var(--line),var(--line)) border-box}
+.rtx-input:focus-within{background:linear-gradient(var(--panel-2),var(--panel-2)) padding-box,linear-gradient(90deg,var(--blue),var(--cyan),var(--cyan),var(--blue)) border-box;background-size:100% 100%,300% 100%;animation:rtx-fl 4s linear infinite}
+.rtx-line{stroke-dasharray:200;stroke-dashoffset:200;transition:stroke-dashoffset 1.2s ease-out}
+.rtx-line.rtx-go{stroke-dashoffset:0}
+.rtx-area{opacity:0;transition:opacity .8s .9s}
+.rtx-area.rtx-go{opacity:1}
+.rtx-send-go{animation:rtx-up .45s ease-in}
+.rtx-spark-line{stroke:var(--cyan);stroke-width:1.6;stroke-linejoin:round;fill:none}
+.rtx-spark-area{fill:var(--cyan);fill-opacity:.15}
+.rtx-spark-dot{fill:var(--cyan)}
+.rtx-fi{opacity:0;transform:translateY(8px);transition:opacity .45s ease,transform .45s ease}
+.rtx-fi.rtx-v{opacity:1;transform:none}
+.rtx-in{animation:rtx-in .35s ease}
+.rtx-in-r{animation:rtx-in-r .35s cubic-bezier(.2,.9,.3,1.2)}
+`
+
+const QUICK_PROMPTS = [
+  {
+    icon: Target,
+    label: 'Kapan beli?',
+    hint: 'Harga masuk & target',
+    entry: true,
+    prompt: 'Kapan sebaiknya beli',
+  },
+  {
+    icon: Scale,
+    label: 'Untung vs rugi',
+    hint: 'Layak atau tidak',
+    entry: false,
+    prompt: 'Untung vs rugi',
+  },
+  {
+    icon: Building2,
+    label: 'Gerak bandar',
+    hint: 'Beli atau buang barang',
+    entry: false,
+    prompt: 'Bandar lagi ngumpulin',
+  },
+  {
+    icon: Globe,
+    label: 'Dana asing',
+    hint: 'Masuk atau keluar',
+    entry: false,
+    prompt: 'Dana asing di',
+  },
+] as const
+
 function isEntryRequest(text: string): boolean {
   const value = text.toLowerCase()
 
+  if (/kapan (sebaiknya |baiknya )?(beli|masuk|entry)/.test(value)) return true
+  if (/(harga|titik|area) (masuk|entry)/.test(value)) return true
   if (value.includes('entry')) return true
-  if (/\btp\b/.test(value) && /(target|profit)/.test(value)) return true
+  if (/\btp\b/.test(value)) return true
+  if (/stop ?loss/.test(value)) return true
   if (/(rencana|plan)\s+(beli|entry)/.test(value)) return true
   if (/(saran|rekomendasi).*(beli|entry)/.test(value) && /(target|tp|stop)/.test(value)) {
     return true
@@ -39,30 +99,245 @@ function isEntryRequest(text: string): boolean {
   return false
 }
 
+function AnimatedPrice({ target }: { target: number }) {
+  const [value, setValue] = useState(0)
+
+  useEffect(() => {
+    let frame = 0
+    const start = performance.now()
+    const duration = 1100
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setValue(target * eased)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    }
+
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target])
+
+  return <>{formatStockPrice(Math.round(value))}</>
+}
+
+function buildSparkline(points: number[]) {
+  const usable = points.filter((value) => Number.isFinite(value) && value > 0)
+  if (usable.length < 2) return null
+
+  const width = 120
+  const height = 44
+  const pad = 4
+  const min = Math.min(...usable)
+  const max = Math.max(...usable)
+  const range = max - min || 1
+  const step = width / (usable.length - 1)
+
+  const coords = usable.map((value, index) => {
+    const x = index * step
+    const y = pad + (1 - (value - min) / range) * (height - pad * 2)
+    return [x, y] as const
+  })
+
+  const polyline = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const area = `0,${height} ${polyline} ${width},${height}`
+  const last = coords[coords.length - 1]
+
+  return { width, height, polyline, area, lastX: last[0], lastY: last[1] }
+}
+
+function Sparkline({ points }: { points: number[] }) {
+  const [drawn, setDrawn] = useState(false)
+  const shape = useMemo(() => buildSparkline(points), [points])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDrawn(true), 250)
+    return () => clearTimeout(timer)
+  }, [])
+
+  if (!shape) return null
+
+  return (
+    <svg
+      width={shape.width}
+      height={shape.height}
+      viewBox={`0 0 ${shape.width} ${shape.height}`}
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <polygon
+        className={`rtx-area rtx-spark-area${drawn ? ' rtx-go' : ''}`}
+        points={shape.area}
+      />
+      <polyline
+        className={`rtx-line rtx-spark-line${drawn ? ' rtx-go' : ''}`}
+        points={shape.polyline}
+      />
+      <circle
+        cx={shape.lastX}
+        cy={shape.lastY}
+        r="2.5"
+        className={`rtx-spark-dot transition-opacity duration-500 ${drawn ? 'opacity-100' : 'opacity-0'}`}
+      />
+    </svg>
+  )
+}
+
+function EmptyState({
+  detail,
+  analysis,
+  brokerBias,
+  historyPoints,
+  onAsk,
+  disabled,
+}: {
+  detail: StockDetail
+  analysis: StockAnalysis | null
+  brokerBias: 'akumulasi' | 'distribusi' | 'netral' | null
+  historyPoints: number[]
+  onAsk: (prompt: string, entry: boolean) => void
+  disabled: boolean
+}) {
+  const [revealed, setRevealed] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRevealed(true), 80)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const change = detail.change_percent ?? 0
+  const up = change >= 0
+  const trend = (analysis?.trend || '').toLowerCase()
+  const trendLabel = trend.includes('bull')
+    ? 'Naik'
+    : trend.includes('bear')
+      ? 'Turun'
+      : 'Sideways'
+  const trendColor = trend.includes('bull')
+    ? 'text-[var(--cyan)]'
+    : trend.includes('bear')
+      ? 'text-[var(--red)]'
+      : 'text-[var(--text)]'
+
+  const foreign = detail.net_foreign ?? 0
+  const foreignLabel = foreign > 0 ? 'Masuk' : foreign < 0 ? 'Keluar' : 'Netral'
+  const foreignColor =
+    foreign > 0 ? 'text-[var(--cyan)]' : foreign < 0 ? 'text-[var(--red)]' : 'text-[var(--text)]'
+
+  const biasLabel =
+    brokerBias === 'akumulasi'
+      ? 'Akumulasi'
+      : brokerBias === 'distribusi'
+        ? 'Distribusi'
+        : brokerBias === 'netral'
+          ? 'Netral'
+          : '—'
+  const biasColor =
+    brokerBias === 'akumulasi'
+      ? 'text-[var(--cyan)]'
+      : brokerBias === 'distribusi'
+        ? 'text-[var(--red)]'
+        : 'text-[var(--text)]'
+
+  const sparkPoints =
+    historyPoints.length > 1
+      ? historyPoints
+      : detail.previous_close && detail.price
+        ? [detail.previous_close, detail.open, detail.low, detail.high, detail.price]
+        : []
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div
+        className={`rounded-[10px] border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2.5 ${
+          revealed ? 'rtx-in' : 'opacity-0'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[11px] text-[var(--muted)]">{detail.name}</div>
+            <div className="text-[22px] font-semibold leading-tight">
+              <AnimatedPrice target={detail.price || 0} />{' '}
+              <span className={`text-[12px] ${up ? 'text-[var(--cyan)]' : 'text-[var(--red)]'}`}>
+                {up ? '+' : ''}
+                {change.toFixed(1).replace('.', ',')}%
+              </span>
+            </div>
+            <div className="text-[11px] text-[var(--muted)]">
+              Update {detail.source_date || 'hari ini'}
+            </div>
+          </div>
+          <Sparkline points={sparkPoints} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <div className="rounded-[8px] border border-[var(--line)] bg-[var(--panel-2)] px-2 py-1.5">
+          <span className="text-[11px] text-[var(--muted)]">Tren</span>
+          <b className={`block font-semibold ${trendColor}`}>{trendLabel}</b>
+        </div>
+        <div className="rounded-[8px] border border-[var(--line)] bg-[var(--panel-2)] px-2 py-1.5">
+          <span className="text-[11px] text-[var(--muted)]">Bandar</span>
+          <b className={`block font-semibold ${biasColor}`}>{biasLabel}</b>
+        </div>
+        <div className="rounded-[8px] border border-[var(--line)] bg-[var(--panel-2)] px-2 py-1.5">
+          <span className="text-[11px] text-[var(--muted)]">Asing</span>
+          <b className={`block font-semibold ${foreignColor}`}>{foreignLabel}</b>
+        </div>
+      </div>
+
+      <div className="text-[11px] text-[var(--muted)]">Mau tahu apa?</div>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        {QUICK_PROMPTS.map((item, index) => {
+          const Icon = item.icon
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => onAsk(item.prompt, item.entry)}
+              disabled={disabled}
+              className="group flex cursor-pointer flex-col items-start gap-0.5 rounded-[8px] border border-[var(--line)] bg-[var(--panel-2)] px-2.5 py-2 text-left transition-all hover:border-[var(--cyan)] focus-visible:border-[var(--cyan)] focus-visible:outline-hidden active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ animationDelay: `${index * 60}ms` }}
+            >
+              <Icon className="h-4 w-4 text-[var(--cyan)]" />
+              <span className="text-[13px] text-[var(--text)]">{item.label}</span>
+              <small className="text-[11px] text-[var(--muted)]">{item.hint}</small>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 interface StockAIChatDrawerProps {
   detail: StockDetail | null
   analysis: StockAnalysis | null
   aiData: SignalAIResponse | null
+  history?: StockHistoryPoint[]
 }
 
 export function StockAIChatDrawer({
   detail,
   analysis,
   aiData,
+  history = [],
 }: StockAIChatDrawerProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isSending, setIsSending] = useState(false)
-  const [entryPending, setEntryPending] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
+  const [brokerBias, setBrokerBias] = useState<
+    'akumulasi' | 'distribusi' | 'netral' | null
+  >(null)
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
 
   const symbol = (detail?.symbol || '').trim().toUpperCase() || 'SAHAM'
-  const price = detail?.price || 0
 
   // Reset conversation, error, and input when ticker changes
   useEffect(() => {
@@ -71,7 +346,6 @@ export function StockAIChatDrawer({
     setInput('')
     setChatError(null)
     setIsSending(false)
-    setEntryPending(false)
   }, [symbol])
 
   // Abort on unmount
@@ -81,41 +355,38 @@ export function StockAIChatDrawer({
     }
   }, [])
 
-  // Quick Prompts configuration
-  const quickPrompts = useMemo(() => {
-    return [
-      {
-        icon: Target,
-        label: 'Entry & TP',
-        prompt:
-          'Beri rencana entry bertahap, target profit, dan stop loss untuk saham ini berdasarkan data yang tersedia.',
-      },
-      {
-        icon: Layers,
-        label: 'Akumulasi Broker',
-        prompt:
-          'Bagaimana kondisi akumulasi dan distribusi broker pada saham ini berdasarkan data yang tersedia?',
-      },
-      {
-        icon: Shield,
-        label: 'Risk / Reward',
-        prompt:
-          'Bagaimana risk/reward saham ini berdasarkan kondisi teknikal, support, resistance, dan data yang tersedia?',
-      },
-      {
-        icon: ArrowUpDown,
-        label: 'Foreign Flow',
-        prompt:
-          'Bagaimana kondisi foreign flow saham ini berdasarkan data yang tersedia?',
-      },
-      {
-        icon: TrendingUp,
-        label: 'Skenario',
-        prompt:
-          'Jelaskan skenario teknikal yang masuk akal untuk saham ini berdasarkan data yang tersedia, tanpa memberikan rekomendasi beli atau jual.',
-      },
-    ]
-  }, [])
+  // Broker flow bias for the summary card
+  useEffect(() => {
+    let cancelled = false
+    setBrokerBias(null)
+
+    if (!detail?.symbol) return
+
+    getStockBrokerSummaryApi(detail.symbol)
+      .then((summary) => {
+        if (cancelled) return
+        const sum = (items: { net_value: number }[]) =>
+          items.reduce((total, item) => total + Math.abs(item.net_value || 0), 0)
+        const acc = sum(summary.top_accumulation || [])
+        const dist = sum(summary.top_distribution || [])
+        if (acc === 0 && dist === 0) {
+          setBrokerBias('netral')
+        } else if (acc > dist * 1.05) {
+          setBrokerBias('akumulasi')
+        } else if (dist > acc * 1.05) {
+          setBrokerBias('distribusi')
+        } else {
+          setBrokerBias('netral')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBrokerBias(null)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [detail?.symbol])
 
   // Keyboard shortcut: Ctrl+J or Cmd+J to toggle drawer
   useEffect(() => {
@@ -146,20 +417,19 @@ export function StockAIChatDrawer({
   }, [messages, isSending, chatError])
 
   // Send message handler
-  const handleSendMessage = async (customMessage?: string) => {
+  const handleSendMessage = async (customMessage?: string, forceEntry?: boolean) => {
     const currentMessage = (customMessage ?? input).trim()
     if (!currentMessage || isSending) return
 
-    const entryMode = isEntryRequest(currentMessage)
+    const entryMode = forceEntry ?? isEntryRequest(currentMessage)
 
     // History: maksimal 8 pesan percakapan SEBELUM pesan yang sedang dikirim
-    const history = messages.slice(-8)
+    const historyPayload = messages.slice(-8)
 
     // Segera tampilkan pesan user di drawer & reset input
     setMessages((prev) => [...prev, { role: 'user', content: currentMessage }])
     setInput('')
     setIsSending(true)
-    setEntryPending(entryMode)
     setChatError(null)
 
     // Abort previous running request if any
@@ -167,37 +437,43 @@ export function StockAIChatDrawer({
     const controller = new AbortController()
     abortControllerRef.current = controller
 
-    try {
-      const minDelay = entryMode
-        ? new Promise((resolve) => setTimeout(resolve, 3550))
-        : Promise.resolve()
+    const startedAt = performance.now()
 
-      const [data] = await Promise.all([
-        postStockChatApi(
-          symbol,
-          currentMessage,
-          history,
-          controller.signal,
-          entryMode ? 'entry' : undefined
-        ),
-        minDelay,
-      ])
+    try {
+      const data = await postStockChatApi(
+        symbol,
+        currentMessage,
+        historyPayload,
+        controller.signal,
+        entryMode ? 'entry' : undefined
+      )
 
       const plan = data?.entry_plan ?? null
       const answer = typeof data?.answer === 'string' ? data.answer : ''
 
-      if (data && (plan || answer.trim())) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: 'assistant',
-            content: answer,
-            entryPlan: plan,
-          },
-        ])
-      } else {
+      if (!data || (!plan && !answer.trim())) {
         throw new Error('Empty response answer')
       }
+
+      if (controller.signal.aborted) return
+
+      // Indikator tampil minimal sebentar biar tidak sekadar berkedip,
+      // tapi tetap menunggu jawaban asli kalau prosesnya lebih lama.
+      const minDisplay = 900
+      const elapsed = performance.now() - startedAt
+      if (elapsed < minDisplay) {
+        await new Promise((resolve) => setTimeout(resolve, minDisplay - elapsed))
+        if (controller.signal.aborted) return
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: answer,
+          entryPlan: plan,
+        },
+      ])
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return
@@ -206,7 +482,6 @@ export function StockAIChatDrawer({
       setChatError('Gagal mendapatkan respons Raytech Signal AI. Silakan coba lagi.')
     } finally {
       setIsSending(false)
-      setEntryPending(false)
     }
   }
 
@@ -215,134 +490,107 @@ export function StockAIChatDrawer({
     setMessages([])
     setChatError(null)
     setIsSending(false)
-    setEntryPending(false)
   }
+
+  const handleSend = () => handleSendMessage()
+  const sendDisabled = isSending || !input.trim()
 
   return (
     <>
-      {/* 1. Floating Action Trigger Button at Bottom Right */}
+      <style>{STYLE}</style>
+
+      {/* Floating trigger button */}
       <div className="fixed bottom-5 right-5 z-40">
         <button
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2.5 px-4 py-2.5 bg-[#0d1218]/95 hover:bg-[#131a22] text-[#f0f6fc] border border-[var(--cyan)]/40 hover:border-[var(--cyan)] rounded-full shadow-[0_0_20px_rgba(56,189,248,0.18)] transition-all transform hover:scale-[1.02] cursor-pointer backdrop-blur-md"
+          className="group flex cursor-pointer items-center gap-2.5 rounded-full border border-[var(--line)] bg-[var(--panel)] px-4 py-2.5 text-[var(--text)] shadow-[0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-md transition-all hover:border-[var(--cyan)] hover:bg-[var(--panel-2)] transform hover:scale-[1.02]"
         >
-          <div className="relative">
-            <span className="block font-mono text-[14px] font-bold leading-none text-[var(--cyan)]">
-              R
-            </span>
-            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-emerald-400 rounded-full" />
-          </div>
-          <span className="font-mono text-xs font-semibold tracking-wide">
-            Tanya AI tentang{' '}
-            <span className="text-[var(--cyan)]">{symbol}</span>
+          <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[rgba(34,211,238,0.12)] text-[13px] font-semibold text-[var(--cyan)]">
+            R
           </span>
-          <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 bg-[#1b2533] text-[#8fa2b5] border border-[var(--line)] rounded">
+          <span className="text-xs font-semibold tracking-wide">
+            Tanya AI tentang <span className="text-[var(--cyan)]">{symbol}</span>
+          </span>
+          <span className="hidden rounded-[6px] border border-[var(--line)] bg-[var(--panel-2)] px-1.5 py-0.5 text-[10px] text-[var(--muted)] sm:inline-block">
             Ctrl+J
           </span>
         </button>
       </div>
 
-      {/* 2. Slide-over Drawer Backdrop */}
+      {/* Backdrop */}
       {isOpen && (
         <div
           onClick={() => setIsOpen(false)}
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 transition-opacity animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
         />
       )}
 
-      {/* 3. Slide-over Drawer Panel */}
+      {/* Drawer panel */}
       <div
-        className={`fixed inset-y-0 right-0 w-full sm:w-[460px] md:w-[500px] bg-[#0c1015] border-l border-[var(--line)] shadow-2xl z-50 flex flex-col transform transition-transform duration-300 ease-out ${
+        className={`fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-[var(--line)] bg-[var(--panel)] shadow-2xl transition-transform duration-300 ease-out sm:w-[460px] md:w-[500px] ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[var(--line)] bg-[#0f141b]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-sm bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 flex items-center justify-center">
-              <span className="font-mono text-sm font-bold text-[var(--cyan)]">R</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-mono text-sm font-bold text-[#f0f6fc]">
-                  Raytech Signal AI
-                </h3>
-                <span
-                  title="Jawaban menggunakan data pasar yang tersedia di Raytech Signal."
-                  className="border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-[var(--cyan)] rounded-xs cursor-help select-none"
-                >
-                  GROUNDED
-                </span>
-              </div>
-              <p className="font-mono text-[11px] text-[#6d7c8a]">
-                Konteks aktif · <span className="text-[#dbe5ee] font-semibold">{symbol}</span>
-              </p>
-            </div>
+        {/* Header */}
+        <div className="flex items-center gap-2 border-b border-[var(--line)] px-3.5 py-2.5">
+          <div className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[rgba(34,211,238,0.12)] text-[13px] font-semibold text-[var(--cyan)]">
+            R
           </div>
-
-          <div className="flex items-center gap-1.5">
-            {messages.length > 0 && (
-              <button
-                onClick={handleClearChat}
-                title="Bersihkan Percakapan"
-                className="p-1.5 text-[#6d7c8a] hover:text-[#dbe5ee] hover:bg-[#1a232e] rounded transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="text-[14px] font-semibold text-[var(--text)]">Raytech Signal</div>
+          <span className="rounded-full bg-[rgba(34,211,238,0.12)] px-2 py-[1px] text-[11px] text-[var(--cyan)]">
+            {symbol}
+          </span>
+          <span className="ml-auto flex items-center gap-1 text-[11px] text-[var(--muted)]">
+            <span className="rtx-live h-1.5 w-1.5 rounded-full bg-[var(--cyan)]" />
+            Live
+          </span>
+          {messages.length > 0 && (
             <button
-              onClick={() => setIsOpen(false)}
-              className="p-1.5 text-[#6d7c8a] hover:text-[#f0f6fc] hover:bg-[#1a232e] rounded transition-colors cursor-pointer"
+              onClick={handleClearChat}
+              title="Bersihkan Percakapan"
+              className="-mr-1 ml-1 cursor-pointer rounded-[6px] p-1 text-[var(--muted)] transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text)]"
             >
-              <X className="w-4 h-4" />
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
-          </div>
-        </div>
-
-        {/* Quick Suggested Prompts Bar (No 'SARAN:' label) */}
-        <div className="px-4 py-2.5 bg-[#0e1319] border-b border-[var(--line)] overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-2 min-w-max">
-            {quickPrompts.map((p, idx) => {
-              const Icon = p.icon
-              return (
-                <button
-                  key={idx}
-                  onClick={() => handleSendMessage(p.prompt)}
-                  disabled={isSending}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-[#131a22] hover:bg-[#19232e] text-[#a0adb8] hover:text-[#f0f6fc] border border-[var(--line)] hover:border-[var(--cyan)]/50 rounded-full font-mono text-[11px] transition-all cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Icon className="w-3 h-3 text-[var(--cyan)]" />
-                  <span>{p.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Message Stream Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Initial / Empty State */}
-          {messages.length === 0 && (
-            <div className="py-6 px-2 flex flex-col items-center justify-center text-center space-y-2">
-              <div className="w-8 h-8 rounded-full bg-[var(--cyan)]/10 border border-[var(--cyan)]/25 flex items-center justify-center text-[var(--cyan)] mb-1">
-                <span className="font-mono text-sm font-bold">R</span>
-              </div>
-              <p className="font-mono text-xs text-[#dbe5ee] font-medium">
-                Apa yang ingin dianalisis dari {symbol}?
-              </p>
-            </div>
           )}
+          <button
+            onClick={() => setIsOpen(false)}
+            aria-label="Tutup"
+            className="ml-0.5 cursor-pointer rounded-[6px] p-1 text-[var(--muted)] transition-colors hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          {/* User & Assistant Messages */}
+        {/* Message stream */}
+        <div className="rtx-drawer-body flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3.5">
+          {messages.length === 0 && !isSending && detail ? (
+            <EmptyState
+              detail={detail}
+              analysis={analysis}
+              brokerBias={brokerBias}
+              historyPoints={history.slice(-24).map((point) => point.close)}
+              onAsk={(prompt, entry) => handleSendMessage(`${prompt} ${symbol}?`, entry)}
+              disabled={isSending}
+            />
+          ) : null}
+
+          {messages.length === 0 && !isSending && !detail ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[rgba(34,211,238,0.12)] text-[13px] font-semibold text-[var(--cyan)]">
+                R
+              </div>
+              <p className="text-xs text-[var(--text)]">Apa yang ingin dianalisis dari {symbol}?</p>
+            </div>
+          ) : null}
+
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user'
 
             if (!isUser && msg.entryPlan) {
               return (
-                <div key={idx} className="flex w-full flex-col items-start">
-                  <div className="w-full max-w-[92%]">
-                    <EntryPlanCard plan={msg.entryPlan} symbol={symbol} />
-                  </div>
+                <div key={idx} className="rtx-in w-full">
+                  <EntryPlanCard plan={msg.entryPlan} symbol={symbol} />
                 </div>
               )
             }
@@ -353,61 +601,28 @@ export function StockAIChatDrawer({
                 className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[90%] rounded-md px-3.5 py-2.5 ${
+                  className={
                     isUser
-                      ? 'bg-[var(--cyan)]/15 border border-[var(--cyan)]/40 text-[#f0f6fc]'
-                      : 'bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]'
-                  }`}
+                      ? 'rtx-in-r max-w-[80%] rounded-[12px_12px_3px_12px] border border-[rgba(34,211,238,0.25)] bg-[rgba(34,211,238,0.14)] px-[11px] py-[7px] text-[13px] leading-relaxed text-[var(--text)] break-words whitespace-pre-wrap'
+                      : 'rtx-in w-full max-w-[92%] rounded-[10px] border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2.5 text-[13px] text-[var(--text)]'
+                  }
                 >
-                  {!isUser && (
-                    <div className="flex items-center gap-1.5 mb-1 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
-                      <span className="font-mono text-[10px] font-bold leading-none">R</span>
-                      RAYTECH SIGNAL AI
-                    </div>
-                  )}
-                  {isUser ? (
-                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed break-words">
-                      {msg.content}
-                    </p>
-                  ) : (
-                    <ChatMarkdown content={msg.content} />
-                  )}
+                  {isUser ? msg.content : <ChatMarkdown content={msg.content} />}
                 </div>
               </div>
             )
           })}
 
-          {/* Temporary Assistant Loading Bubble (Matches Assistant Bubble Shape) */}
           {isSending && (
-            <div className="flex flex-col items-start">
-              {entryPending ? (
-                <div className="w-full max-w-[92%]">
-                  <EntryAnalysisProgress symbol={symbol} />
-                </div>
-              ) : (
-                <div className="max-w-[90%] rounded-md px-3.5 py-2.5 bg-[#12171e] border border-[var(--line)] text-[#dbe5ee]">
-                  <div className="flex items-center gap-1.5 mb-1.5 text-[10px] text-[var(--cyan)] font-semibold uppercase tracking-wider">
-                    <span className="font-mono text-[10px] font-bold leading-none">R</span>
-                    RAYTECH SIGNAL AI
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs text-[#8c9ca9]">
-                    <span>Menganalisis data {symbol}</span>
-                    <span className="inline-flex items-center gap-1 text-[var(--cyan)] select-none pl-0.5">
-                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:0ms]" />
-                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:150ms]" />
-                      <span className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-pulse [animation-delay:300ms]" />
-                    </span>
-                  </div>
-                </div>
-              )}
+            <div className="rtx-in w-full">
+              <EntryAnalysisProgress symbol={symbol} />
             </div>
           )}
 
-          {/* Error Message Bubble */}
           {chatError && (
             <div className="flex flex-col items-start">
-              <div className="bg-rose-950/40 border border-rose-800/50 rounded-md px-3.5 py-2 text-xs text-rose-300 flex items-center gap-2">
-                <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <div className="flex items-center gap-2 rounded-[10px] border border-[rgba(239,121,121,0.4)] bg-[rgba(239,121,121,0.1)] px-3 py-2 text-xs text-[var(--red)]">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--red)]" />
                 <span>{chatError}</span>
               </div>
             </div>
@@ -416,36 +631,40 @@ export function StockAIChatDrawer({
           <div ref={bottomRef} />
         </div>
 
-        {/* Input Bar & Disclaimer Footer */}
-        <div className="p-3 bg-[#0f141b] border-t border-[var(--line)]">
+        {/* Footer */}
+        <div className="px-3 pb-2.5 pt-2">
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              handleSendMessage()
+              handleSend()
             }}
-            className="flex items-center gap-2 bg-[#090d12] border border-[var(--line)] focus-within:border-[var(--cyan)]/70 rounded-md px-3 py-1.5 transition-colors"
+            className="rtx-input flex items-center gap-2 rounded-[14px] py-1.5 pl-4 pr-1.5"
           >
             <input
               ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`Tanyakan apa saja tentang ${symbol}...`}
+              placeholder={isSending ? 'Menunggu analisis…' : 'Tulis pesanmu…'}
               disabled={isSending}
-              className="flex-1 bg-transparent text-xs text-[#f0f6fc] placeholder-[#556470] font-mono outline-hidden disabled:opacity-50"
+              className="h-10 flex-1 bg-transparent text-[16px] text-[var(--text)] outline-hidden placeholder-[var(--muted)] disabled:opacity-60"
             />
             <button
               type="submit"
-              disabled={isSending || !input.trim()}
-              className="p-1.5 bg-[var(--cyan)] text-[#090d12] hover:bg-[#38bdf8] disabled:opacity-30 disabled:pointer-events-none rounded transition-all cursor-pointer"
+              disabled={sendDisabled}
+              aria-label="Kirim"
+              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] transition-all active:scale-90 ${
+                sendDisabled
+                  ? 'cursor-not-allowed bg-[rgba(255,255,255,0.04)] text-[var(--dim)]'
+                  : 'bg-[var(--cyan)] text-[var(--bg)] hover:opacity-90'
+              }`}
             >
-              <Send className="w-3.5 h-3.5" />
+              <ArrowUp className="h-[18px] w-[18px]" />
             </button>
           </form>
-
-          <p className="mt-2 text-[10px] text-center text-[#4a5866] font-mono">
-            Analisis berbasis data pasar. Bukan rekomendasi investasi.
-          </p>
+          <div className="mt-1.5 text-center text-[11px] text-[var(--dim)]">
+            Bukan rekomendasi investasi
+          </div>
         </div>
       </div>
     </>
